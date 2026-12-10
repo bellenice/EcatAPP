@@ -1,0 +1,79 @@
+{
+ "version": 1,
+ "name": "xyz_mock_xinjie",
+ "cycle_ms": 1.0,
+ "soft_realtime": true,
+ "kinematics": {
+  "type": "xyz",
+  "params": {}
+ },
+ "axes": [
+  {
+   "name": "X",
+   "unit": "mm",
+   "lead_mm": 20.0,
+   "encoder_resolution": 131072.0,
+   "gear_ratio": 1.0,
+   "direction": 1,
+   "zero_offset_mm": 0.0,
+   "pulse_offset": 0,
+   "min_position_mm": -2000.0,
+   "max_position_mm": 2000.0,
+   "max_velocity_mm_s": 800.0,
+   "max_acceleration_mm_s2": 8000.0,
+   "max_jerk_mm_s3": 80000.0,
+   "slave": {
+    "alias": 0,
+    "position": 0,
+    "xml": ""
+   }
+  },
+  {
+   "name": "Y",
+   "unit": "mm",
+   "lead_mm": 20.0,
+   "encoder_resolution": 131072.0,
+   "gear_ratio": 1.0,
+   "direction": 1,
+   "zero_offset_mm": 0.0,
+   "pulse_offset": 0,
+   "min_position_mm": -2000.0,
+   "max_position_mm": 2000.0,
+   "max_velocity_mm_s": 800.0,
+   "max_acceleration_mm_s2": 8000.0,
+   "max_jerk_mm_s3": 80000.0,
+   "slave": {
+    "alias": 0,
+    "position": 1,
+    "xml": ""
+   }
+  },
+  {
+   "name": "Z",
+   "unit": "mm",
+   "lead_mm": 20.0,
+   "encoder_resolution": 131072.0,
+   "gear_ratio": 1.0,
+   "direction": 1,
+   "zero_offset_mm": 0.0,
+   "pulse_offset": 0,
+   "min_position_mm": -2000.0,
+   "max_position_mm": 2000.0,
+   "max_velocity_mm_s": 800.0,
+   "max_acceleration_mm_s2": 8000.0,
+   "max_jerk_mm_s3": 80000.0,
+   "slave": {
+    "alias": 0,
+    "position": 2,
+    "xml": ""
+   }
+  }
+ ],
+ "safety": {
+  "enable_following_limits": true,
+  "max_joint_following_error_rad": 15.708
+ },
+ "ethercat": {
+  "prefer_auto_pdo": false
+ }
+}

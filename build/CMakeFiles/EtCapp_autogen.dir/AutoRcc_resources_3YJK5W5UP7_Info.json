@@ -1,0 +1,37 @@
+{
+	"BUILD_DIR" : "/home/robot/EtherCATapp_v3/build/EtCapp_autogen",
+	"CMAKE_BINARY_DIR" : "/home/robot/EtherCATapp_v3/build",
+	"CMAKE_CURRENT_BINARY_DIR" : "/home/robot/EtherCATapp_v3/build",
+	"CMAKE_CURRENT_SOURCE_DIR" : "/home/robot/EtherCATapp_v3",
+	"CMAKE_SOURCE_DIR" : "/home/robot/EtherCATapp_v3",
+	"INCLUDE_DIR" : "/home/robot/EtherCATapp_v3/build/EtCapp_autogen/include",
+	"INPUTS" : 
+	[
+		"/home/robot/EtherCATapp_v3/resources/styles/app.qss",
+		"/home/robot/EtherCATapp_v3/resources/icons/folder-open.svg",
+		"/home/robot/EtherCATapp_v3/resources/icons/media-record.svg",
+		"/home/robot/EtherCATapp_v3/resources/icons/download.svg",
+		"/home/robot/EtherCATapp_v3/resources/icons/media-next.svg",
+		"/home/robot/EtherCATapp_v3/resources/icons/link.svg",
+		"/home/robot/EtherCATapp_v3/resources/icons/document-new.svg",
+		"/home/robot/EtherCATapp_v3/resources/icons/document.svg",
+		"/home/robot/EtherCATapp_v3/resources/icons/forward.svg",
+		"/home/robot/EtherCATapp_v3/resources/icons/media-pause.svg",
+		"/home/robot/EtherCATapp_v3/resources/icons/reply.svg",
+		"/home/robot/EtherCATapp_v3/resources/icons/link-broken.svg",
+		"/home/robot/EtherCATapp_v3/resources/icons/information.svg",
+		"/home/robot/EtherCATapp_v3/resources/icons/clockwise.svg",
+		"/home/robot/EtherCATapp_v3/resources/icons/warning.svg",
+		"/home/robot/EtherCATapp_v3/resources/icons/media-play.svg"
+	],
+	"LOCK_FILE" : "/home/robot/EtherCATapp_v3/build/CMakeFiles/EtCapp_autogen.dir/AutoRcc_resources_3YJK5W5UP7_Lock.lock",
+	"MULTI_CONFIG" : false,
+	"OPTIONS" : [ "-name", "resources" ],
+	"OUTPUT_CHECKSUM" : "3YJK5W5UP7",
+	"OUTPUT_NAME" : "qrc_resources.cpp",
+	"RCC_EXECUTABLE" : "/usr/lib/qt5/bin/rcc",
+	"RCC_LIST_OPTIONS" : [ "--list" ],
+	"SETTINGS_FILE" : "/home/robot/EtherCATapp_v3/build/CMakeFiles/EtCapp_autogen.dir/AutoRcc_resources_3YJK5W5UP7_Used.txt",
+	"SOURCE" : "/home/robot/EtherCATapp_v3/resources/resources.qrc",
+	"VERBOSITY" : 0
+}

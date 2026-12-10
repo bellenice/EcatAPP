@@ -1,0 +1,5 @@
+<RCC>
+    <qresource prefix="/ethercat">
+        <file>res/visual_studio_light.css</file>
+    </qresource>
+</RCC>
