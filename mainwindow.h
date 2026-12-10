@@ -35,6 +35,7 @@ class CDockWidget;
 namespace etcapp {
 class RobotSession;
 class ScriptRunner;
+class ScriptBridge;
 }
 
 class MainWindow : public QMainWindow
@@ -108,6 +109,7 @@ private:
 
     etcapp::RobotSession *m_session = nullptr;
     etcapp::ScriptRunner *m_runner = nullptr;
+    etcapp::ScriptBridge *m_bridge = nullptr;
     etcapp::EtcProject m_project;
 
     OutputPanel *m_output = nullptr;
@@ -118,7 +120,6 @@ private:
     ScopeWidget *m_scope = nullptr;
     ProjectTree *m_projectTree = nullptr;
     ads::CDockWidget *m_bottomDock = nullptr;
-    bool m_prevFault = false;
     bool m_flowRun = false; // 当前运行的是流程图（否则是程序页脚本）
 
     QLabel *m_sbConn = nullptr;

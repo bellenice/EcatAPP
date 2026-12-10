@@ -13,7 +13,7 @@ namespace etcapp {
 
 /**
  * 通过 python3 -u rtsys_dbg.py 跑用户脚本。
- * 启动前由调用方断开 Studio 网关会话；结束后再 reconnect。
+ * 界面已经连着网关时，脚本连本机转发，不另开网关连接。
  */
 class ScriptRunner : public QObject
 {

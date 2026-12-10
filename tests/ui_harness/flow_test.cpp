@@ -150,6 +150,8 @@ int main(int argc, char **argv)
     w.show();
     QTest::qWait(300);
     S = w.findChild<RobotSession *>();
+    if (S)
+        S->setCallsBlocking(true);
     R = w.findChild<ScriptRunner *>();
     V = w.findChild<VisualPage *>();
     C = V->canvas();

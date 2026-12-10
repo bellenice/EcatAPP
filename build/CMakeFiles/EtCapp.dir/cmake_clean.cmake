@@ -10,6 +10,8 @@ file(REMOVE_RECURSE
   "CMakeFiles/EtCapp.dir/core/gateway_client.cpp.o.d"
   "CMakeFiles/EtCapp.dir/core/robot_session.cpp.o"
   "CMakeFiles/EtCapp.dir/core/robot_session.cpp.o.d"
+  "CMakeFiles/EtCapp.dir/core/script_bridge.cpp.o"
+  "CMakeFiles/EtCapp.dir/core/script_bridge.cpp.o.d"
   "CMakeFiles/EtCapp.dir/core/script_runner.cpp.o"
   "CMakeFiles/EtCapp.dir/core/script_runner.cpp.o.d"
   "CMakeFiles/EtCapp.dir/editor/codeeditor.cpp.o"

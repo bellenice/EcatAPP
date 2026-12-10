@@ -3,6 +3,8 @@
 #include "core/gateway_client.h"
 
 #include <QFile>
+#include <QMetaObject>
+#include <QMutexLocker>
 #include <QThread>
 #include <QIODevice>
 #include <QJsonArray>
@@ -17,57 +19,303 @@ namespace etcapp {
 
 RobotSession::RobotSession(QObject *parent)
     : QObject(parent)
-    , m_client(new GatewayClient(this))
-    , m_pollTimer(new QTimer(this))
 {
-    m_pollTimer->setInterval(100);
-    QObject::connect(m_pollTimer, &QTimer::timeout, this, [this] {
-        if (m_handleId >= 0)
-            fetchSnapshot();
-    });
-    QObject::connect(m_client, &GatewayClient::transportError, this,
-                     [this](const QString &msg) {
-                         setError(msg);
-                         Q_EMIT logMessage(QStringLiteral("[transport] %1").arg(msg));
-                     });
-    QObject::connect(m_client, &GatewayClient::connectionChanged, this,
-                     [this](bool on) {
-                         if (!on && m_phase != SessionPhase::Disconnected) {
-                             m_handleId = -1;
-                             m_pollTimer->stop();
-                             setPhase(SessionPhase::Disconnected);
-                             Q_EMIT logMessage(QStringLiteral("网关连接已断开"));
-                         }
-                     });
+    qRegisterMetaType<Snapshot>();
+    qRegisterMetaType<SessionPhase>();
+    m_ioThread = new QThread();
+    m_hub = new QObject();
+    m_hub->moveToThread(m_ioThread);
+    m_ioThread->start();
+    QMetaObject::invokeMethod(m_hub, [this] {
+        m_client = new GatewayClient(m_hub);
+        m_pollTimer = new QTimer(m_hub);
+        m_pollTimer->setInterval(100);
+        QObject::connect(m_pollTimer, &QTimer::timeout, m_hub, [this] {
+            if (handleId() >= 0 && !m_relay.load())
+                fetchSnapshot();
+        });
+        QObject::connect(m_client, &GatewayClient::transportError, m_hub,
+                         [this](const QString &msg) {
+                             setError(msg);
+                             Q_EMIT logMessage(QStringLiteral("[transport] %1").arg(msg));
+                         });
+        QObject::connect(m_client, &GatewayClient::connectionChanged, m_hub,
+                         [this](bool on) {
+                             if (!on && phase() != SessionPhase::Disconnected) {
+                                 publishHandle(-1);
+                                 m_faultAnnounced = false;
+                                 if (m_pollTimer)
+                                     m_pollTimer->stop();
+                                 setPhase(SessionPhase::Disconnected);
+                                 Q_EMIT logMessage(QStringLiteral("网关连接已断开"));
+                             }
+                         });
+    }, Qt::BlockingQueuedConnection);
 }
 
 RobotSession::~RobotSession()
 {
-    disconnectGateway();
+    if (ioBusy())
+        abortIo();
+    if (m_hub && m_ioThread && m_ioThread->isRunning()) {
+        QMetaObject::invokeMethod(m_hub, [this] {
+            if (m_pollTimer)
+                m_pollTimer->stop();
+            m_relay.store(false);
+            m_aborting.store(true);
+            if (m_client && m_client->isConnected())
+                m_client->disconnectFromHost();
+            publishHandle(-1);
+            setPhase(SessionPhase::Disconnected);
+            delete m_client;
+            m_client = nullptr;
+            delete m_pollTimer;
+            m_pollTimer = nullptr;
+            m_hub->moveToThread(this->thread());
+        }, Qt::BlockingQueuedConnection);
+    }
+    delete m_hub;
+    m_hub = nullptr;
+    if (m_ioThread) {
+        m_ioThread->quit();
+        m_ioThread->wait();
+        delete m_ioThread;
+        m_ioThread = nullptr;
+    }
+}
+
+bool RobotSession::onIo() const
+{
+    return m_ioThread && QThread::currentThread() == m_ioThread;
+}
+
+bool RobotSession::offIoBool(const std::function<bool()> &fn)
+{
+    if (m_blockCalls.load()) {
+        bool ok = false;
+        QMetaObject::invokeMethod(m_hub, [&] { ok = fn(); }, Qt::BlockingQueuedConnection);
+        return ok;
+    }
+    QMetaObject::invokeMethod(m_hub, [fn] { fn(); }, Qt::QueuedConnection);
+    return true;
+}
+
+void RobotSession::offIoVoid(const std::function<void()> &fn)
+{
+    if (onIo()) {
+        fn();
+        return;
+    }
+    if (m_blockCalls.load())
+        QMetaObject::invokeMethod(m_hub, [fn] { fn(); }, Qt::BlockingQueuedConnection);
+    else
+        QMetaObject::invokeMethod(m_hub, [fn] { fn(); }, Qt::QueuedConnection);
+}
+
+void RobotSession::post(const std::function<void()> &fn)
+{
+    offIoVoid(fn);
+}
+
+bool RobotSession::ioBusy() const
+{
+    return m_client && m_client->ioBusy();
+}
+
+void RobotSession::abortIo()
+{
+    m_aborting.store(true);
+    if (m_client)
+        m_client->wakeReader();
+}
+
+void RobotSession::publishHandle(qint64 id)
+{
+    QMutexLocker lk(&m_stateMu);
+    m_handleId = id;
+}
+
+void RobotSession::publishLink(const QString &host, quint16 port, OpenMode mode, const QString &path, bool have)
+{
+    QMutexLocker lk(&m_stateMu);
+    m_host = host;
+    m_port = port;
+    m_openMode = mode;
+    m_machinePath = path;
+    m_haveLastSettings = have;
+}
+
+SessionPhase RobotSession::phase() const
+{
+    QMutexLocker lk(&m_stateMu);
+    return m_phase;
+}
+
+qint64 RobotSession::handleId() const
+{
+    QMutexLocker lk(&m_stateMu);
+    return m_handleId;
+}
+
+QString RobotSession::lastError() const
+{
+    QMutexLocker lk(&m_stateMu);
+    return m_lastError;
+}
+
+Snapshot RobotSession::lastSnapshot() const
+{
+    QMutexLocker lk(&m_stateMu);
+    return m_lastSnapshot;
+}
+
+bool RobotSession::hasMachine() const
+{
+    return handleId() >= 0;
+}
+
+QString RobotSession::host() const
+{
+    QMutexLocker lk(&m_stateMu);
+    return m_host;
+}
+
+quint16 RobotSession::port() const
+{
+    QMutexLocker lk(&m_stateMu);
+    return m_port;
+}
+
+RobotSession::OpenMode RobotSession::openMode() const
+{
+    QMutexLocker lk(&m_stateMu);
+    return m_openMode;
+}
+
+QString RobotSession::machinePath() const
+{
+    QMutexLocker lk(&m_stateMu);
+    return m_machinePath;
 }
 
 void RobotSession::setPhase(SessionPhase p)
 {
-    if (m_phase == p)
-        return;
-    m_phase = p;
+    {
+        QMutexLocker lk(&m_stateMu);
+        if (m_phase == p)
+            return;
+        m_phase = p;
+    }
     Q_EMIT phaseChanged(p);
 }
 
 void RobotSession::setError(const QString &msg)
 {
-    m_lastError = msg;
+    {
+        QMutexLocker lk(&m_stateMu);
+        m_lastError = msg;
+    }
     Q_EMIT errorOccurred(msg);
 }
 
 CommandResult RobotSession::cmd(const QString &line)
 {
+    if (m_relay.load()) {
+        CommandResult r;
+        r.ok = false;
+        r.code = -1;
+        r.payload = QStringLiteral("ERR script_relay");
+        r.raw = r.payload;
+        return r;
+    }
     return m_client->transact(line);
+}
+
+bool RobotSession::beginRelay()
+{
+    if (!onIo()) {
+        bool ok = false;
+        QMetaObject::invokeMethod(m_hub, [&] { ok = beginRelay(); }, Qt::BlockingQueuedConnection);
+        return ok;
+    }
+    if (!m_client || !m_client->isConnected() || handleId() < 0 || m_relay.load())
+        return false;
+    m_pollTimer->stop();
+    m_relay.store(true);
+    m_client->setInjectEnabled(true);
+    return true;
+}
+
+void RobotSession::endRelay()
+{
+    if (!onIo()) {
+        QMetaObject::invokeMethod(m_hub, [this] { endRelay(); }, Qt::BlockingQueuedConnection);
+        return;
+    }
+    if (m_client)
+        m_client->setInjectEnabled(false);
+    const bool was = m_relay.exchange(false);
+    if (handleId() >= 0 && phase() != SessionPhase::Disconnected && m_pollTimer)
+        m_pollTimer->start();
+    if (was)
+        fetchSnapshot();
+}
+
+CommandResult RobotSession::relayExchange(const QString &line, int timeoutMs)
+{
+    if (!onIo()) {
+        CommandResult r;
+        QMetaObject::invokeMethod(m_hub, [&] { r = relayExchange(line, timeoutMs); },
+                                  Qt::BlockingQueuedConnection);
+        return r;
+    }
+    if (!m_client) {
+        CommandResult r;
+        r.payload = QStringLiteral("ERR not_connected");
+        r.raw = r.payload;
+        r.code = -1;
+        return r;
+    }
+    const int prev = m_client->ioTimeoutMs();
+    m_client->setIoTimeoutMs(timeoutMs);
+    m_client->clearDidInject();
+    CommandResult r = m_client->transact(line, 2);
+    for (int i = 0; i < 4 && m_client->didInject(); ++i) {
+        m_client->clearDidInject();
+        m_client->readOne();
+    }
+    m_client->setIoTimeoutMs(prev);
+    return r;
+}
+
+void RobotSession::flushPendingInject()
+{
+    if (!onIo()) {
+        QMetaObject::invokeMethod(m_hub, [this] { flushPendingInject(); }, Qt::BlockingQueuedConnection);
+        return;
+    }
+    if (!m_client || !m_client->hasPendingInject())
+        return;
+    const QString line = m_client->takePendingInject();
+    if (line.isEmpty())
+        return;
+    m_client->clearDidInject();
+    m_client->transact(line, 0);
+    for (int i = 0; i < 4 && m_client->didInject(); ++i) {
+        m_client->clearDidInject();
+        m_client->readOne();
+    }
+}
+
+void RobotSession::postInject(const QString &line)
+{
+    if (m_client)
+        m_client->postInject(line);
 }
 
 bool RobotSession::requireHandle()
 {
-    if (m_handleId < 0) {
+    if (handleId() < 0) {
         setError(QStringLiteral("ERR no_handle"));
         return false;
     }
@@ -91,12 +339,14 @@ bool RobotSession::runChecked(const QString &command, const QString &what)
 
 bool RobotSession::connectGateway(const QString &host, quint16 port)
 {
-    if (m_phase != SessionPhase::Disconnected)
+    if (!onIo())
+        return offIoBool([this, host, port] { return connectGateway(host, port); });
+    if (phase() != SessionPhase::Disconnected)
         disconnectGateway();
 
     Q_EMIT logMessage(QStringLiteral("正在连接 %1:%2 …").arg(host).arg(port));
     if (!m_client->connectToHost(host, port)) {
-        if (m_lastError.isEmpty())
+        if (lastError().isEmpty())
             setError(QStringLiteral("TCP 连接失败"));
         return false;
     }
@@ -107,8 +357,11 @@ bool RobotSession::connectGateway(const QString &host, quint16 port)
         setPhase(SessionPhase::Disconnected);
         return false;
     }
-    m_host = host;
-    m_port = port;
+    {
+        QMutexLocker lk(&m_stateMu);
+        m_host = host;
+        m_port = port;
+    }
     setPhase(SessionPhase::TcpConnected);
     Q_EMIT logMessage(QStringLiteral("已连接网关 %1").arg(m_client->peerString()));
     return true;
@@ -117,11 +370,15 @@ bool RobotSession::connectGateway(const QString &host, quint16 port)
 bool RobotSession::openMachine(OpenMode mode, const QString &machinePath,
                                bool startRtAfterOpen)
 {
-    if (m_phase == SessionPhase::Disconnected) {
+    if (!onIo())
+        return offIoBool([this, mode, machinePath, startRtAfterOpen] {
+            return openMachine(mode, machinePath, startRtAfterOpen);
+        });
+    if (phase() == SessionPhase::Disconnected) {
         setError(QStringLiteral("请先连接网关"));
         return false;
     }
-    if (m_handleId >= 0) {
+    if (handleId() >= 0) {
         setError(QStringLiteral("已有机型句柄，请先断开"));
         return false;
     }
@@ -152,80 +409,109 @@ bool RobotSession::openMachine(OpenMode mode, const QString &machinePath,
     }
 
     bool ok = false;
-    m_handleId = r.payload.trimmed().toLongLong(&ok);
-    if (!ok || m_handleId < 0) {
+    const qint64 id = r.payload.trimmed().toLongLong(&ok);
+    if (!ok || id < 0) {
         setError(QStringLiteral("ERR bad_handle_id: %1").arg(r.payload));
-        m_handleId = -1;
+        publishHandle(-1);
         return false;
     }
+    publishHandle(id);
     setPhase(SessionPhase::Opened);
-    Q_EMIT logMessage(QStringLiteral("%1 → OK id=%2").arg(label).arg(m_handleId));
-
-    m_openMode = mode;
-    m_machinePath = machinePath;
-    m_haveLastSettings = true;
-    if (startRtAfterOpen) {
-        if (!startRt())
-            return false;
-    }
+    Q_EMIT logMessage(QStringLiteral("%1 → OK id=%2").arg(label).arg(id));
+    publishLink(host(), port(), mode, machinePath, true);
+    const bool started = !startRtAfterOpen || startRt();
     setPollingEnabled(true);
     fetchSnapshot();
-    return true;
+    return started;
 }
 
 QString RobotSession::machineEnvValue() const
 {
-    switch (m_openMode) {
+    const OpenMode mode = openMode();
+    switch (mode) {
     case OpenMode::Mock:
         return QString();
     case OpenMode::Default:
         return QStringLiteral("DEFAULT");
     case OpenMode::MachineFile:
-        return m_machinePath;
+        return machinePath();
     }
     return QString();
 }
 
 bool RobotSession::reconnectLast()
 {
-    if (!m_haveLastSettings || m_host.isEmpty()) {
+    if (!onIo())
+        return offIoBool([this] { return reconnectLast(); });
+    QString host;
+    quint16 port = 0;
+    OpenMode mode = OpenMode::Mock;
+    QString path;
+    bool have = false;
+    {
+        QMutexLocker lk(&m_stateMu);
+        have = m_haveLastSettings;
+        host = m_host;
+        port = m_port;
+        mode = m_openMode;
+        path = m_machinePath;
+    }
+    if (!have || host.isEmpty()) {
         setError(QStringLiteral("没有可恢复的连接设置"));
         return false;
     }
-    if (!connectGateway(m_host, m_port))
+    if (!connectGateway(host, port))
         return false;
-    const bool autoStart = (m_openMode == OpenMode::Mock);
-    return openMachine(m_openMode, m_machinePath, autoStart);
+    const bool autoStart = (mode == OpenMode::Mock);
+    return openMachine(mode, path, autoStart);
 }
 
 void RobotSession::disconnectGateway()
 {
-    m_pollTimer->stop();
-    if (m_client->isConnected() && m_handleId >= 0) {
+    if (!onIo()) {
+        if (!m_relay.load() && ioBusy())
+            abortIo();
+        offIoVoid([this] { disconnectGateway(); });
+        return;
+    }
+    if (m_relay.load()) {
+        setError(QStringLiteral("脚本仍在占用网关连接"));
+        return;
+    }
+    if (m_pollTimer)
+        m_pollTimer->stop();
+    m_faultAnnounced = false;
+    const bool skipClose = m_aborting.exchange(false);
+    if (!skipClose && m_client && m_client->isConnected() && handleId() >= 0) {
         const CommandResult r =
-            cmd(QStringLiteral("CLOSE %1").arg(m_handleId));
+            cmd(QStringLiteral("CLOSE %1").arg(handleId()));
         Q_EMIT logMessage(r.ok ? QStringLiteral("关闭 → OK")
                                : QStringLiteral("关闭 → %1").arg(r.payload));
     }
-    m_handleId = -1;
-    m_client->disconnectFromHost();
+    publishHandle(-1);
+    if (m_client)
+        m_client->disconnectFromHost();
     setPhase(SessionPhase::Disconnected);
     Q_EMIT logMessage(QStringLiteral("已断开"));
 }
 
 bool RobotSession::startRt()
 {
+    if (!onIo())
+        return offIoBool([this] { return startRt(); });
     if (!requireHandle())
         return false;
     // ecs_start 真机：每轮最多约 4s，未齐再激活，最多 8 轮。读超时必须盖住这段。
     const int prev = m_client->ioTimeoutMs();
     m_client->setIoTimeoutMs(50000);
     Q_EMIT logMessage(QStringLiteral("启动RT：真机可能等待从站进 OP（最长约数十秒）…"));
-    const bool ok = runChecked(QStringLiteral("START %1").arg(m_handleId),
+    const bool ok = runChecked(QStringLiteral("START %1").arg(handleId()),
                                QStringLiteral("启动RT"));
     m_client->setIoTimeoutMs(prev);
     if (!ok) {
-        const QString err = m_lastError;
+        if (m_aborting.load())
+            return false;
+        const QString err = lastError();
         if (err.contains(QLatin1String("CAP_SYS_NICE")) ||
             err.contains(QStringLiteral("实时调度"))) {
             setError(QStringLiteral(
@@ -242,7 +528,7 @@ bool RobotSession::startRt()
             setError(QStringLiteral(
                 "START 等待期间连接断开。ecs_start 未齐会返回 ECS_ERR_STATE；"
                 "若网关进程已退出，请在终端重新启动 controller_ecs_gateway，并用 ethercat slaves 核对站号。"));
-            Q_EMIT logMessage(m_lastError);
+            Q_EMIT logMessage(lastError());
         }
         return false;
     }
@@ -252,9 +538,11 @@ bool RobotSession::startRt()
 
 bool RobotSession::stopRt()
 {
+    if (!onIo())
+        return offIoBool([this] { return stopRt(); });
     if (!requireHandle())
         return false;
-    if (!runChecked(QStringLiteral("STOP %1").arg(m_handleId), QStringLiteral("停止RT")))
+    if (!runChecked(QStringLiteral("STOP %1").arg(handleId()), QStringLiteral("停止RT")))
         return false;
     setPhase(SessionPhase::Opened);
     return true;
@@ -262,44 +550,55 @@ bool RobotSession::stopRt()
 
 bool RobotSession::enable()
 {
+    if (!onIo())
+        return offIoBool([this] { return enable(); });
     if (!requireHandle())
         return false;
-    return runChecked(QStringLiteral("ENABLE %1").arg(m_handleId), QStringLiteral("使能"));
+    return runChecked(QStringLiteral("ENABLE %1").arg(handleId()), QStringLiteral("使能"));
 }
 
 bool RobotSession::disable()
 {
+    if (!onIo())
+        return offIoBool([this] { return disable(); });
     if (!requireHandle())
         return false;
-    return runChecked(QStringLiteral("DISABLE %1").arg(m_handleId), QStringLiteral("禁能"));
+    return runChecked(QStringLiteral("DISABLE %1").arg(handleId()), QStringLiteral("禁能"));
 }
 
 bool RobotSession::estop()
 {
+    if (!onIo())
+        return offIoBool([this] { return estop(); });
     if (!requireHandle())
         return false;
     // 不要再逐条发 JOG/MOVE 去"模拟"急停：插补进行中 SDK 会拒绝（ERR -5）
     // 或直接忽略，运动停不下来。只有 ESTOP 能可靠停住。
-    const bool ok = runChecked(QStringLiteral("ESTOP %1").arg(m_handleId),
+    const bool ok = runChecked(QStringLiteral("ESTOP %1").arg(handleId()),
                                QStringLiteral("急停"));
     fetchSnapshot();
     if (ok)
         Q_EMIT logMessage(QStringLiteral("急停已触发：驱动器已禁能。恢复请先「清故障」，再「使能」。"));
+    else
+        Q_EMIT logMessage(QStringLiteral("急停指令未确认成功，请立即断开驱动器电源！"));
     return ok;
 }
 
 bool RobotSession::stopJog()
 {
+    if (!onIo())
+        return offIoBool([this] { return stopJog(); });
     if (!requireHandle())
         return false;
     fetchSnapshot();
-    const int n = qMax(m_lastSnapshot.axes, m_lastSnapshot.joints.size());
-    bool ok = cmd(QStringLiteral("JOG_CART %1 0 0 0 0 0 0").arg(m_handleId)).ok;
+    const Snapshot snap = lastSnapshot();
+    const int n = qMax(snap.axes, snap.joints.size());
+    bool ok = cmd(QStringLiteral("JOG_CART %1 0 0 0 0 0 0").arg(handleId())).ok;
     for (int i = 0; i < n; ++i)
-        ok = cmd(QStringLiteral("JOG_AXIS %1 %2 0").arg(m_handleId).arg(i)).ok || ok;
+        ok = cmd(QStringLiteral("JOG_AXIS %1 %2 0").arg(handleId()).arg(i)).ok || ok;
     fetchSnapshot();
     // state==1(MOVING)：点动停止对插补无效
-    if (m_lastSnapshot.state == 1) {
+    if (lastSnapshot().state == 1) {
         setError(QStringLiteral("插补运动中，无法减速停止，请使用急停"));
         return false;
     }
@@ -308,9 +607,11 @@ bool RobotSession::stopJog()
 
 bool RobotSession::resyncCartesian()
 {
-    if (m_handleId < 0)
+    if (!onIo())
+        return offIoBool([this] { return resyncCartesian(); });
+    if (handleId() < 0)
         return false;
-    const bool ok = cmd(QStringLiteral("ENABLE %1").arg(m_handleId)).ok;
+    const bool ok = cmd(QStringLiteral("ENABLE %1").arg(handleId())).ok;
     // ENABLE 之后立刻发 MOVE_LINE，这条直线会被 enable 内部的位姿同步吞掉
     // （Mock 实测 6/10 次不动；留 ≥5 ms 即全部正常）。这里留 80 ms 余量。
     QThread::msleep(80);
@@ -319,34 +620,45 @@ bool RobotSession::resyncCartesian()
 
 QString RobotSession::controllerLastError()
 {
-    if (m_handleId < 0)
+    if (!onIo()) {
+        QString text;
+        QMetaObject::invokeMethod(m_hub, [&] { text = controllerLastError(); }, Qt::BlockingQueuedConnection);
+        return text;
+    }
+    if (handleId() < 0)
         return QString();
-    const CommandResult r = cmd(QStringLiteral("LASTERR %1").arg(m_handleId));
+    const CommandResult r = cmd(QStringLiteral("LASTERR %1").arg(handleId()));
     return r.ok ? r.payload.trimmed() : QString();
 }
 
 bool RobotSession::clearFault()
 {
+    if (!onIo())
+        return offIoBool([this] { return clearFault(); });
     if (!requireHandle())
         return false;
-    return runChecked(QStringLiteral("CLEAR_FAULT %1").arg(m_handleId),
+    return runChecked(QStringLiteral("CLEAR_FAULT %1").arg(handleId()),
                       QStringLiteral("清故障"));
 }
 
 bool RobotSession::home()
 {
+    if (!onIo())
+        return offIoBool([this] { return home(); });
     if (!requireHandle())
         return false;
-    return runChecked(QStringLiteral("HOME %1").arg(m_handleId), QStringLiteral("回零"));
+    return runChecked(QStringLiteral("HOME %1").arg(handleId()), QStringLiteral("回零"));
 }
 
 bool RobotSession::moveAbs(int axis, double pos)
 {
+    if (!onIo())
+        return offIoBool([this, axis, pos] { return moveAbs(axis, pos); });
     if (!requireHandle())
         return false;
     return runChecked(
         QStringLiteral("MOVE_ABS %1 %2 %3")
-            .arg(m_handleId)
+            .arg(handleId())
             .arg(axis)
             .arg(pos, 0, 'g', 10),
         QStringLiteral("MOVE_ABS"));
@@ -354,11 +666,13 @@ bool RobotSession::moveAbs(int axis, double pos)
 
 bool RobotSession::moveRel(int axis, double delta)
 {
+    if (!onIo())
+        return offIoBool([this, axis, delta] { return moveRel(axis, delta); });
     if (!requireHandle())
         return false;
     return runChecked(
         QStringLiteral("MOVE_REL %1 %2 %3")
-            .arg(m_handleId)
+            .arg(handleId())
             .arg(axis)
             .arg(delta, 0, 'g', 10),
         QStringLiteral("MOVE_REL"));
@@ -366,11 +680,13 @@ bool RobotSession::moveRel(int axis, double delta)
 
 bool RobotSession::jogAxis(int axis, double velocity)
 {
+    if (!onIo())
+        return offIoBool([this, axis, velocity] { return jogAxis(axis, velocity); });
     if (!requireHandle())
         return false;
     return runChecked(
         QStringLiteral("JOG_AXIS %1 %2 %3")
-            .arg(m_handleId)
+            .arg(handleId())
             .arg(axis)
             .arg(velocity, 0, 'g', 10),
         QStringLiteral("JOG_AXIS"));
@@ -379,11 +695,15 @@ bool RobotSession::jogAxis(int axis, double velocity)
 bool RobotSession::jogCart(double vx, double vy, double vz,
                            double va, double vb, double vc)
 {
+    if (!onIo())
+        return offIoBool([this, vx, vy, vz, va, vb, vc] {
+            return jogCart(vx, vy, vz, va, vb, vc);
+        });
     if (!requireHandle())
         return false;
     return runChecked(
         QStringLiteral("JOG_CART %1 %2 %3 %4 %5 %6 %7")
-            .arg(m_handleId)
+            .arg(handleId())
             .arg(vx, 0, 'g', 10)
             .arg(vy, 0, 'g', 10)
             .arg(vz, 0, 'g', 10)
@@ -434,11 +754,15 @@ bool RobotSession::parseSnapshotJson(const QString &json, Snapshot *out) const
 
 bool RobotSession::fetchSnapshot()
 {
+    if (!onIo())
+        return offIoBool([this] { return fetchSnapshot(); });
+    if (m_relay.load())
+        return false;
     if (!requireHandle())
         return false;
-    const CommandResult r = cmd(QStringLiteral("SNAPSHOT %1").arg(m_handleId));
+    const CommandResult r = cmd(QStringLiteral("SNAPSHOT %1").arg(handleId()));
     if (!r.ok) {
-        // 轮询失败不刷屏，只记 lastError
+        QMutexLocker lk(&m_stateMu);
         m_lastError = r.payload;
         return false;
     }
@@ -447,13 +771,51 @@ bool RobotSession::fetchSnapshot()
         setError(QStringLiteral("ERR bad_snapshot_json"));
         return false;
     }
-    m_lastSnapshot = s;
+    {
+        QMutexLocker lk(&m_stateMu);
+        m_lastSnapshot = s;
+    }
+    const bool faultNow = s.fault() || s.state == 5;
+    if (faultNow && !m_faultAnnounced) {
+        m_faultAnnounced = true;
+        Q_EMIT faultDetailReady(controllerLastError());
+    } else if (!faultNow) {
+        m_faultAnnounced = false;
+    }
     Q_EMIT snapshotUpdated(s);
     return true;
 }
 
+void RobotSession::refreshLimits()
+{
+    if (!onIo()) {
+        offIoVoid([this] { refreshLimits(); });
+        return;
+    }
+    const Snapshot snap = lastSnapshot();
+    const int n = qMax(snap.axes, snap.joints.size());
+    QVector<double> vmax, amax, jerk;
+    for (int i = 0; i < n; ++i) {
+        double v = 0, a = 0, j = 0;
+        if (!getAxisLimits(i, v, a, j)) {
+            Q_EMIT limitsUpdated({}, {}, {});
+            return;
+        }
+        vmax << v;
+        amax << a;
+        jerk << j;
+    }
+    Q_EMIT limitsUpdated(vmax, amax, jerk);
+}
+
 void RobotSession::setPollingEnabled(bool on)
 {
+    if (!onIo()) {
+        offIoVoid([this, on] { setPollingEnabled(on); });
+        return;
+    }
+    if (!m_pollTimer)
+        return;
     if (on)
         m_pollTimer->start();
     else
@@ -462,7 +824,12 @@ void RobotSession::setPollingEnabled(bool on)
 
 void RobotSession::setPollIntervalMs(int ms)
 {
-    m_pollTimer->setInterval(qMax(20, ms));
+    if (!onIo()) {
+        offIoVoid([this, ms] { setPollIntervalMs(ms); });
+        return;
+    }
+    if (m_pollTimer)
+        m_pollTimer->setInterval(qMax(20, ms));
 }
 
 namespace {
@@ -489,13 +856,15 @@ QString packNums(const QVector<double> &values)
 
 bool RobotSession::moveJoints(const QVector<double> &positions)
 {
+    if (!onIo())
+        return offIoBool([this, positions] { return moveJoints(positions); });
     if (!requireHandle())
         return false;
     if (positions.isEmpty()) {
         setError(QStringLiteral("ERR move_joints_empty"));
         return false;
     }
-    return runChecked(QStringLiteral("MOVE_JOINTS %1 %2").arg(m_handleId).arg(packNums(positions)),
+    return runChecked(QStringLiteral("MOVE_JOINTS %1 %2").arg(handleId()).arg(packNums(positions)),
                       QStringLiteral("MOVE_JOINTS"));
 }
 
@@ -510,7 +879,7 @@ bool RobotSession::movePoseCmd(const QString &opcode, const QVector<double> &sta
     }
     const QString line = QStringLiteral("%1 %2 %3 %4 %5 %6")
                              .arg(opcode)
-                             .arg(m_handleId)
+                             .arg(handleId())
                              .arg(packNums(start))
                              .arg(packNums(end))
                              .arg(vmax, 0, 'g', 10)
@@ -521,43 +890,52 @@ bool RobotSession::movePoseCmd(const QString &opcode, const QVector<double> &sta
 bool RobotSession::moveLine(const QVector<double> &start, const QVector<double> &end,
                             double vmax, double amax)
 {
+    if (!onIo())
+        return offIoBool([this, start, end, vmax, amax] { return moveLine(start, end, vmax, amax); });
     return movePoseCmd(QStringLiteral("MOVE_LINE"), start, end, vmax, amax);
 }
 
 bool RobotSession::moveCart(const QVector<double> &start, const QVector<double> &end,
                             double vmax, double amax)
 {
+    if (!onIo())
+        return offIoBool([this, start, end, vmax, amax] { return moveCart(start, end, vmax, amax); });
     return movePoseCmd(QStringLiteral("MOVE_CART"), start, end, vmax, amax);
 }
 
 bool RobotSession::waitIdle(int timeoutMs, double tol)
 {
+    if (!onIo())
+        return offIoBool([this, timeoutMs, tol] { return waitIdle(timeoutMs, tol); });
     if (!requireHandle())
         return false;
-    Q_EMIT logMessage(QStringLiteral("WAIT_IDLE 等待到位（%1 ms），界面会暂时停在这次调用")
-                          .arg(timeoutMs));
+    Q_EMIT logMessage(QStringLiteral("WAIT_IDLE 等待到位（%1 ms）").arg(timeoutMs));
     const bool wasPolling = m_pollTimer->isActive();
     if (wasPolling)
         m_pollTimer->stop();
     const int prev = m_client->ioTimeoutMs();
     m_client->setIoTimeoutMs(qBound(3000, timeoutMs + 5000, 3600000 + 8000));
     const bool ok = runChecked(QStringLiteral("WAIT_IDLE %1 %2 %3")
-                                   .arg(m_handleId)
+                                   .arg(handleId())
                                    .arg(timeoutMs)
                                    .arg(tol, 0, 'g', 10),
                                QStringLiteral("WAIT_IDLE"));
     m_client->setIoTimeoutMs(prev);
-    if (wasPolling && m_handleId >= 0)
+    if (wasPolling && handleId() >= 0)
         m_pollTimer->start();
     return ok;
 }
 
 bool RobotSession::setAxisLimits(int axis, double vmax, double amax, double jerk)
 {
+    if (!onIo())
+        return offIoBool([this, axis, vmax, amax, jerk] {
+            return setAxisLimits(axis, vmax, amax, jerk);
+        });
     if (!requireHandle())
         return false;
     return runChecked(QStringLiteral("SET_LIMITS %1 %2 %3 %4 %5")
-                          .arg(m_handleId)
+                          .arg(handleId())
                           .arg(axis)
                           .arg(vmax, 0, 'g', 10)
                           .arg(amax, 0, 'g', 10)
@@ -567,10 +945,16 @@ bool RobotSession::setAxisLimits(int axis, double vmax, double amax, double jerk
 
 bool RobotSession::getAxisLimits(int axis, double &vmax, double &amax, double &jerk)
 {
+    if (!onIo()) {
+        bool ok = false;
+        QMetaObject::invokeMethod(m_hub, [&] { ok = getAxisLimits(axis, vmax, amax, jerk); },
+                                  Qt::BlockingQueuedConnection);
+        return ok;
+    }
     if (!requireHandle())
         return false;
     const CommandResult r =
-        cmd(QStringLiteral("GET_LIMITS %1 %2").arg(m_handleId).arg(axis));
+        cmd(QStringLiteral("GET_LIMITS %1 %2").arg(handleId()).arg(axis));
     if (!r.ok) {
         setError(r.payload);
         Q_EMIT logMessage(QStringLiteral("读取限幅 → %1").arg(r.payload));
@@ -591,10 +975,16 @@ bool RobotSession::getAxisLimits(int axis, double &vmax, double &amax, double &j
 
 bool RobotSession::axisInfo(int axis, QString &unit, double &lead)
 {
+    if (!onIo()) {
+        bool ok = false;
+        QMetaObject::invokeMethod(m_hub, [&] { ok = axisInfo(axis, unit, lead); },
+                                  Qt::BlockingQueuedConnection);
+        return ok;
+    }
     if (!requireHandle())
         return false;
     const CommandResult r =
-        cmd(QStringLiteral("AXIS_INFO %1 %2").arg(m_handleId).arg(axis));
+        cmd(QStringLiteral("AXIS_INFO %1 %2").arg(handleId()).arg(axis));
     if (!r.ok) {
         setError(r.payload);
         Q_EMIT logMessage(QStringLiteral("AXIS_INFO → %1").arg(r.payload));
@@ -614,10 +1004,12 @@ bool RobotSession::axisInfo(int axis, QString &unit, double &lead)
 
 bool RobotSession::setLookahead(bool enable, double blendMm)
 {
+    if (!onIo())
+        return offIoBool([this, enable, blendMm] { return setLookahead(enable, blendMm); });
     if (!requireHandle())
         return false;
     return runChecked(QStringLiteral("SET_LOOKAHEAD %1 %2 %3")
-                          .arg(m_handleId)
+                          .arg(handleId())
                           .arg(enable ? 1 : 0)
                           .arg(blendMm, 0, 'g', 10),
                       QStringLiteral("SET_LOOKAHEAD"));
@@ -625,9 +1017,11 @@ bool RobotSession::setLookahead(bool enable, double blendMm)
 
 bool RobotSession::pathEnd()
 {
+    if (!onIo())
+        return offIoBool([this] { return pathEnd(); });
     if (!requireHandle())
         return false;
-    return runChecked(QStringLiteral("PATH_END %1").arg(m_handleId),
+    return runChecked(QStringLiteral("PATH_END %1").arg(handleId()),
                       QStringLiteral("PATH_END"));
 }
 

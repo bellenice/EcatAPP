@@ -99,6 +99,7 @@ ManualPage::ManualPage(RobotSession *session, QWidget *parent) : QWidget(parent)
 
     connect(m_session, &RobotSession::phaseChanged, this, &ManualPage::onPhase);
     connect(m_session, &RobotSession::snapshotUpdated, this, &ManualPage::onSnapshot);
+    connect(m_session, &RobotSession::limitsUpdated, this, &ManualPage::onLimits);
 
     // Esc：立即停止点动（不是急停）
     auto *esc = new QShortcut(QKeySequence(Qt::Key_Escape), this);
@@ -524,6 +525,8 @@ void ManualPage::rebuildAxes(const Snapshot &snap)
     m_rows.clear();
     m_limRows.clear();
     m_limitsLoaded = false;
+    m_limitsBusy = false;
+    m_autoLimits = true;
 
     const int n = qMax(snap.axes, snap.joints.size());
     m_axes = n;
@@ -643,8 +646,11 @@ void ManualPage::rebuildAxes(const Snapshot &snap)
 void ManualPage::onPhase(SessionPhase phase)
 {
     m_phase = phase;
-    if (phase != SessionPhase::Running)
+    if (phase != SessionPhase::Running) {
         m_limitsLoaded = false;
+        m_limitsBusy = false;
+        m_autoLimits = true;
+    }
     m_cartStale = true; // 会话状态变化后（含脚本跑完重新接回），内部位姿不可信
     if (phase == SessionPhase::Disconnected) {
         m_haveSnap = false;
@@ -690,7 +696,7 @@ void ManualPage::onSnapshot(const Snapshot &snap)
         setMotionEnabled(ready, running);
     }
 
-    if (running && !m_limitsLoaded)
+    if (running && !m_limitsLoaded && !m_limitsBusy && m_autoLimits)
         readLimits(true);
 
     syncLineFields();
@@ -743,10 +749,11 @@ void ManualPage::refreshReadiness()
 
 bool ManualPage::poseNow(double out[3])
 {
-    if (!m_session->hasMachine())
-        return false;
-    m_session->fetchSnapshot();
-    m_snap = m_session->lastSnapshot();
+    if (!m_haveSnap) {
+        if (!m_session->hasMachine())
+            return false;
+        m_snap = m_session->lastSnapshot();
+    }
     m_snap.cartesianPose(out);
     return true;
 }
@@ -782,9 +789,8 @@ void ManualPage::jogCartPress(int axis, int sign, bool rotation)
     const int mode = m_stepGroup->checkedId();
     if (mode > 0 && !rotation) {
         // 步进：沿该轴走一小段直线（起点 = 当前位置）
-        if (m_session->hasMachine())
-            m_session->fetchSnapshot();
-        if (m_session->lastSnapshot().state != 0 || m_session->lastSnapshot().busy())
+        const Snapshot pre = m_haveSnap ? m_snap : m_session->lastSnapshot();
+        if (pre.state != 0 || pre.busy())
             return;
         if (!ensureCartSync())
             return;
@@ -872,8 +878,7 @@ void ManualPage::fillTargetsFromFeedback()
 {
     if (!m_session->hasMachine())
         return;
-    m_session->fetchSnapshot();
-    const Snapshot s = m_session->lastSnapshot();
+    const Snapshot s = m_haveSnap ? m_snap : m_session->lastSnapshot();
     for (int i = 0; i < m_rows.size() && i < s.joints.size(); ++i)
         m_rows[i].target->setValue(s.joints[i]);
 }
@@ -951,9 +956,7 @@ void ManualPage::doMoveLine()
     if (!m_ready)
         return;
     const bool lookOn = m_look->isChecked();
-    if (m_session->hasMachine())
-        m_session->fetchSnapshot();
-    const Snapshot pre = m_session->lastSnapshot();
+    const Snapshot pre = m_haveSnap ? m_snap : m_session->lastSnapshot();
     // 先判忙，再重同步（重同步只在空闲时做，避免干扰正在进行的运动）
     if (!lookOn && (pre.state != 0 || pre.busy())) {
         QMessageBox::information(this, tr("直线插补"), tr("上一段运动尚未结束，请等它走完再发。"));
@@ -1051,36 +1054,41 @@ void ManualPage::doPathEnd()
 
 bool ManualPage::readLimits(bool quiet)
 {
-    Q_UNUSED(quiet);
+    if (!quiet)
+        m_autoLimits = true;
     if (!m_session->hasMachine() || m_limRows.isEmpty())
         return false;
-    bool all = true;
-    for (int i = 0; i < m_limRows.size(); ++i) {
-        double v = 0, a = 0, j = 0;
-        if (!m_session->getAxisLimits(i, v, a, j)) {
-            all = false;
-            continue;
-        }
+    m_limitsBusy = true;
+    m_session->refreshLimits();
+    return true;
+}
+
+void ManualPage::onLimits(const QVector<double> &vmax, const QVector<double> &amax, const QVector<double> &jerk)
+{
+    m_limitsBusy = false;
+    if (vmax.isEmpty() || m_limRows.isEmpty()) {
+        m_autoLimits = false;
+        return;
+    }
+    const bool first = !m_limitsLoaded;
+    for (int i = 0; i < m_limRows.size() && i < vmax.size() && i < amax.size() && i < jerk.size(); ++i) {
         LimitRow &r = m_limRows[i];
-        r.vmax->setValue(v);
-        r.amax->setValue(a);
-        r.jerk->setValue(j);
-        if (!m_limitsLoaded) {
-            r.ref[0] = v;
-            r.ref[1] = a;
-            r.ref[2] = j;
+        r.vmax->setValue(vmax[i]);
+        r.amax->setValue(amax[i]);
+        r.jerk->setValue(jerk[i]);
+        if (first) {
+            r.ref[0] = vmax[i];
+            r.ref[1] = amax[i];
+            r.ref[2] = jerk[i];
         }
         if (i < m_rows.size()) {
-            // 点动速度不得超过该轴最大速度
-            m_rows[i].jogSpeed->setMaximum(qMax(1e-4, v));
-            if (m_rows[i].jogSpeed->value() > v && v > 0)
-                m_rows[i].jogSpeed->setValue(v);
+            m_rows[i].jogSpeed->setMaximum(qMax(1e-4, vmax[i]));
+            if (m_rows[i].jogSpeed->value() > vmax[i] && vmax[i] > 0)
+                m_rows[i].jogSpeed->setValue(vmax[i]);
         }
     }
-    if (all)
-        m_limitsLoaded = true;
+    m_limitsLoaded = true;
     refreshLimitWarning();
-    return all;
 }
 
 void ManualPage::applyLimits()
@@ -1101,7 +1109,8 @@ void ManualPage::applyLimits()
             Q_EMIT motionRecorded(QStringLiteral("r.set_limits(%1, %2, %3, %4)")
                                       .arg(i).arg(gnum(r.vmax->value()), gnum(r.amax->value()), gnum(r.jerk->value())));
     }
-    readLimits(true); // 回读确认实际生效值
+    m_limitsBusy = true;
+    m_session->refreshLimits();
 }
 
 void ManualPage::applyDebugLimits()

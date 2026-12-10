@@ -1,6 +1,7 @@
 #ifndef ETCAPP_GATEWAY_TYPES_H
 #define ETCAPP_GATEWAY_TYPES_H
 
+#include <QMetaType>
 #include <QString>
 #include <QVector>
 #include <QtGlobal>
@@ -81,5 +82,8 @@ struct CommandResult {
 };
 
 } // namespace etcapp
+
+Q_DECLARE_METATYPE(etcapp::Snapshot)
+Q_DECLARE_METATYPE(etcapp::SessionPhase)
 
 #endif

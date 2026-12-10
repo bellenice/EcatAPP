@@ -33,6 +33,8 @@ set(PROJECT_SOURCES
     core/project.h
     core/script_runner.cpp
     core/script_runner.h
+    core/script_bridge.cpp
+    core/script_bridge.h
     editor/codeeditor.cpp
     editor/codeeditor.h
     editor/highlighter.h

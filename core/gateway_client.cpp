@@ -1,12 +1,24 @@
 #include "core/gateway_client.h"
 
 #include <QAbstractSocket>
+#include <QElapsedTimer>
 #include <QHostAddress>
+#include <QMutexLocker>
 #include <QTcpSocket>
 #include <QThread>
 #include <QtGlobal>
 
+#include <sys/socket.h>
+
 namespace etcapp {
+
+namespace {
+struct BusyFlag {
+    std::atomic<int> &n;
+    explicit BusyFlag(std::atomic<int> &n) : n(n) { n.fetch_add(1); }
+    ~BusyFlag() { n.fetch_sub(1); }
+};
+} // namespace
 
 GatewayClient::GatewayClient(QObject *parent)
     : QObject(parent)
@@ -44,6 +56,10 @@ bool GatewayClient::connectToHost(const QString &host, quint16 port, int timeout
 
     m_recvBuf.clear();
     m_socket->connectToHost(host, port);
+    const int fd = static_cast<int>(m_socket->socketDescriptor());
+    if (fd >= 0)
+        m_fd.store(fd);
+    BusyFlag busy(m_busy);
     if (!m_socket->waitForConnected(timeoutMs)) {
         QString why = m_socket->errorString();
         if (m_socket->error() == QAbstractSocket::ConnectionRefusedError) {
@@ -57,14 +73,23 @@ bool GatewayClient::connectToHost(const QString &host, quint16 port, int timeout
         Q_EMIT transportError(why);
         return false;
     }
+    m_fd.store(static_cast<int>(m_socket->socketDescriptor()));
     Q_EMIT connectionChanged(true);
     return true;
+}
+
+void GatewayClient::wakeReader()
+{
+    const int fd = m_fd.load();
+    if (fd >= 0)
+        ::shutdown(fd, SHUT_RDWR);
 }
 
 void GatewayClient::disconnectFromHost()
 {
     if (!m_socket)
         return;
+    m_fd.store(-1);
     if (m_socket->state() != QAbstractSocket::UnconnectedState) {
         m_socket->disconnectFromHost();
         if (m_socket->state() != QAbstractSocket::UnconnectedState)
@@ -124,8 +149,48 @@ CommandResult GatewayClient::parseReply(const QString &line) const
     return r;
 }
 
+void GatewayClient::setInjectEnabled(bool on)
+{
+    m_injectEnabled = on;
+}
+
+void GatewayClient::postInject(const QString &line)
+{
+    QMutexLocker lk(&m_injectMu);
+    m_injectLine = line;
+}
+
+bool GatewayClient::hasPendingInject() const
+{
+    QMutexLocker lk(&m_injectMu);
+    return !m_injectLine.isEmpty();
+}
+
+QString GatewayClient::takePendingInject()
+{
+    QMutexLocker lk(&m_injectMu);
+    QString line;
+    line.swap(m_injectLine);
+    return line;
+}
+
+void GatewayClient::pumpInject()
+{
+    const QString line = takePendingInject();
+    if (line.isEmpty())
+        return;
+    if (writeLine(line))
+        m_didInject = true;
+}
+
+CommandResult GatewayClient::readOne()
+{
+    return readReply();
+}
+
 CommandResult GatewayClient::readReply()
 {
+    BusyFlag busy(m_busy);
     CommandResult r;
     if (!isConnected()) {
         r.payload = QStringLiteral("ERR not_connected");
@@ -133,7 +198,12 @@ CommandResult GatewayClient::readReply()
         return r;
     }
 
+    QElapsedTimer timer;
+    timer.start();
     while (true) {
+        // 先把急停/减速停写出去，再取已经到的那一行。
+        if (m_injectEnabled)
+            pumpInject();
         const int nl = m_recvBuf.indexOf('\n');
         if (nl >= 0) {
             QByteArray one = m_recvBuf.left(nl);
@@ -142,7 +212,17 @@ CommandResult GatewayClient::readReply()
                 one.chop(1);
             return parseReply(QString::fromUtf8(one));
         }
-        if (!m_socket->waitForReadyRead(m_ioTimeoutMs)) {
+        const int left = m_ioTimeoutMs - static_cast<int>(timer.elapsed());
+        if (left <= 0) {
+            r.payload = QStringLiteral("ERR read_timeout: %1").arg(m_socket->errorString());
+            r.code = -1;
+            Q_EMIT transportError(r.payload);
+            return r;
+        }
+        const int slice = m_injectEnabled ? qMin(50, left) : left;
+        if (!m_socket->waitForReadyRead(slice)) {
+            if (m_injectEnabled && timer.elapsed() < m_ioTimeoutMs && isConnected())
+                continue;
             r.payload = QStringLiteral("ERR read_timeout: %1").arg(m_socket->errorString());
             r.code = -1;
             Q_EMIT transportError(r.payload);

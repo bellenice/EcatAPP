@@ -10,7 +10,9 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
+#include <QMetaObject>
 #include <QPlainTextEdit>
+#include <QPointer>
 #include <QPushButton>
 #include <QScrollArea>
 #include <QSpinBox>
@@ -419,7 +421,6 @@ bool FlowProps::readSnapshot(QVector<double> *joints, double cart[3], QVector<QS
 {
     if (!m_session || !m_session->hasMachine())
         return false;
-    m_session->fetchSnapshot();
     const etcapp::Snapshot s = m_session->lastSnapshot();
     if (joints)
         *joints = s.target.size() >= s.joints.size() ? s.target : s.joints;
@@ -500,13 +501,21 @@ void FlowProps::addTeach()
     } else if (k == QLatin1String("Limits")) {
         addBtn(tr("读取该轴当前限幅"), [this, notReady] {
             if (!m_session || !m_session->hasMachine()) return notReady();
-            double v = 0, a = 0, jk = 0;
             const int ax = m_node->get(QStringLiteral("axis")).toInt();
-            if (m_session->getAxisLimits(ax, v, a, jk)) {
-                m_node->set(QStringLiteral("vmax"), fmtNum(v, 4));
-                m_node->set(QStringLiteral("amax"), fmtNum(a, 4));
-                m_node->set(QStringLiteral("jerk"), fmtNum(jk, 4));
-            }
+            QPointer<FlowProps> self(this);
+            m_session->post([self, ax] {
+                if (!self || !self->m_session)
+                    return;
+                double v = 0, a = 0, jk = 0;
+                const bool ok = self->m_session->getAxisLimits(ax, v, a, jk);
+                QMetaObject::invokeMethod(self, [self, ok, v, a, jk] {
+                    if (!self || !ok || !self->m_node)
+                        return;
+                    self->m_node->set(QStringLiteral("vmax"), fmtNum(v, 4));
+                    self->m_node->set(QStringLiteral("amax"), fmtNum(a, 4));
+                    self->m_node->set(QStringLiteral("jerk"), fmtNum(jk, 4));
+                }, Qt::QueuedConnection);
+            });
         });
     }
     lay->addWidget(box);

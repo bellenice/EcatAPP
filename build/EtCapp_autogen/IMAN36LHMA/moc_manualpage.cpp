@@ -10,6 +10,7 @@
 #include "../../../widgets/manualpage.h"
 #include <QtCore/qbytearray.h>
 #include <QtCore/qmetatype.h>
+#include <QtCore/QVector>
 #if !defined(Q_MOC_OUTPUT_REVISION)
 #error "The header file 'manualpage.h' doesn't include <QObject>."
 #elif Q_MOC_OUTPUT_REVISION != 67
@@ -22,8 +23,8 @@ QT_BEGIN_MOC_NAMESPACE
 QT_WARNING_PUSH
 QT_WARNING_DISABLE_DEPRECATED
 struct qt_meta_stringdata_ManualPage_t {
-    QByteArrayData data[13];
-    char stringdata0[134];
+    QByteArrayData data[18];
+    char stringdata0[174];
 };
 #define QT_MOC_LITERAL(idx, ofs, len) \
     Q_STATIC_BYTE_ARRAY_DATA_HEADER_INITIALIZER_WITH_OFFSET(len, \
@@ -44,13 +45,20 @@ QT_MOC_LITERAL(8, 74, 20), // "etcapp::SessionPhase"
 QT_MOC_LITERAL(9, 95, 5), // "phase"
 QT_MOC_LITERAL(10, 101, 10), // "onSnapshot"
 QT_MOC_LITERAL(11, 112, 16), // "etcapp::Snapshot"
-QT_MOC_LITERAL(12, 129, 4) // "snap"
+QT_MOC_LITERAL(12, 129, 4), // "snap"
+QT_MOC_LITERAL(13, 134, 8), // "onLimits"
+QT_MOC_LITERAL(14, 143, 15), // "QVector<double>"
+QT_MOC_LITERAL(15, 159, 4), // "vmax"
+QT_MOC_LITERAL(16, 164, 4), // "amax"
+QT_MOC_LITERAL(17, 169, 4) // "jerk"
 
     },
     "ManualPage\0motionRecorded\0\0line\0"
     "recordToggled\0on\0setRecordChecked\0"
     "onPhase\0etcapp::SessionPhase\0phase\0"
-    "onSnapshot\0etcapp::Snapshot\0snap"
+    "onSnapshot\0etcapp::Snapshot\0snap\0"
+    "onLimits\0QVector<double>\0vmax\0amax\0"
+    "jerk"
 };
 #undef QT_MOC_LITERAL
 
@@ -60,7 +68,7 @@ static const uint qt_meta_data_ManualPage[] = {
        8,       // revision
        0,       // classname
        0,    0, // classinfo
-       5,   14, // methods
+       6,   14, // methods
        0,    0, // properties
        0,    0, // enums/sets
        0,    0, // constructors
@@ -68,13 +76,14 @@ static const uint qt_meta_data_ManualPage[] = {
        2,       // signalCount
 
  // signals: name, argc, parameters, tag, flags
-       1,    1,   39,    2, 0x06 /* Public */,
-       4,    1,   42,    2, 0x06 /* Public */,
+       1,    1,   44,    2, 0x06 /* Public */,
+       4,    1,   47,    2, 0x06 /* Public */,
 
  // slots: name, argc, parameters, tag, flags
-       6,    1,   45,    2, 0x0a /* Public */,
-       7,    1,   48,    2, 0x08 /* Private */,
-      10,    1,   51,    2, 0x08 /* Private */,
+       6,    1,   50,    2, 0x0a /* Public */,
+       7,    1,   53,    2, 0x08 /* Private */,
+      10,    1,   56,    2, 0x08 /* Private */,
+      13,    3,   59,    2, 0x08 /* Private */,
 
  // signals: parameters
     QMetaType::Void, QMetaType::QString,    3,
@@ -84,6 +93,7 @@ static const uint qt_meta_data_ManualPage[] = {
     QMetaType::Void, QMetaType::Bool,    5,
     QMetaType::Void, 0x80000000 | 8,    9,
     QMetaType::Void, 0x80000000 | 11,   12,
+    QMetaType::Void, 0x80000000 | 14, 0x80000000 | 14, 0x80000000 | 14,   15,   16,   17,
 
        0        // eod
 };
@@ -99,7 +109,35 @@ void ManualPage::qt_static_metacall(QObject *_o, QMetaObject::Call _c, int _id, 
         case 2: _t->setRecordChecked((*reinterpret_cast< bool(*)>(_a[1]))); break;
         case 3: _t->onPhase((*reinterpret_cast< etcapp::SessionPhase(*)>(_a[1]))); break;
         case 4: _t->onSnapshot((*reinterpret_cast< const etcapp::Snapshot(*)>(_a[1]))); break;
+        case 5: _t->onLimits((*reinterpret_cast< const QVector<double>(*)>(_a[1])),(*reinterpret_cast< const QVector<double>(*)>(_a[2])),(*reinterpret_cast< const QVector<double>(*)>(_a[3]))); break;
         default: ;
+        }
+    } else if (_c == QMetaObject::RegisterMethodArgumentMetaType) {
+        switch (_id) {
+        default: *reinterpret_cast<int*>(_a[0]) = -1; break;
+        case 3:
+            switch (*reinterpret_cast<int*>(_a[1])) {
+            default: *reinterpret_cast<int*>(_a[0]) = -1; break;
+            case 0:
+                *reinterpret_cast<int*>(_a[0]) = qRegisterMetaType< etcapp::SessionPhase >(); break;
+            }
+            break;
+        case 4:
+            switch (*reinterpret_cast<int*>(_a[1])) {
+            default: *reinterpret_cast<int*>(_a[0]) = -1; break;
+            case 0:
+                *reinterpret_cast<int*>(_a[0]) = qRegisterMetaType< etcapp::Snapshot >(); break;
+            }
+            break;
+        case 5:
+            switch (*reinterpret_cast<int*>(_a[1])) {
+            default: *reinterpret_cast<int*>(_a[0]) = -1; break;
+            case 2:
+            case 1:
+            case 0:
+                *reinterpret_cast<int*>(_a[0]) = qRegisterMetaType< QVector<double> >(); break;
+            }
+            break;
         }
     } else if (_c == QMetaObject::IndexOfMethod) {
         int *result = reinterpret_cast<int *>(_a[0]);
@@ -149,13 +187,13 @@ int ManualPage::qt_metacall(QMetaObject::Call _c, int _id, void **_a)
     if (_id < 0)
         return _id;
     if (_c == QMetaObject::InvokeMetaMethod) {
-        if (_id < 5)
+        if (_id < 6)
             qt_static_metacall(this, _c, _id, _a);
-        _id -= 5;
+        _id -= 6;
     } else if (_c == QMetaObject::RegisterMethodArgumentMetaType) {
-        if (_id < 5)
-            *reinterpret_cast<int*>(_a[0]) = -1;
-        _id -= 5;
+        if (_id < 6)
+            qt_static_metacall(this, _c, _id, _a);
+        _id -= 6;
     }
     return _id;
 }

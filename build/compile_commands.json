@@ -31,6 +31,11 @@
 },
 {
   "directory": "/home/robot/EtherCATapp_v3/build",
+  "command": "/usr/bin/c++ -DADS_STATIC -DQT_CORE_LIB -DQT_GUI_LIB -DQT_NETWORK_LIB -DQT_NO_DEBUG -DQT_NO_KEYWORDS -DQT_WIDGETS_LIB -I/home/robot/EtherCATapp_v3/build/EtCapp_autogen/include -I/home/robot/EtherCATapp_v3 -I/home/robot/EtherCATapp_v3/third_party/Qt-Advanced-Docking-System/src -I/home/robot/EtherCATapp_v3/build/third_party/Qt-Advanced-Docking-System/src -isystem /usr/include/x86_64-linux-gnu/qt5 -isystem /usr/include/x86_64-linux-gnu/qt5/QtWidgets -isystem /usr/include/x86_64-linux-gnu/qt5/QtGui -isystem /usr/include/x86_64-linux-gnu/qt5/QtCore -isystem /usr/lib/x86_64-linux-gnu/qt5/mkspecs/linux-g++ -isystem /usr/include/x86_64-linux-gnu/qt5/QtNetwork -fPIC -std=gnu++17 -o CMakeFiles/EtCapp.dir/core/script_bridge.cpp.o -c /home/robot/EtherCATapp_v3/core/script_bridge.cpp",
+  "file": "/home/robot/EtherCATapp_v3/core/script_bridge.cpp"
+},
+{
+  "directory": "/home/robot/EtherCATapp_v3/build",
   "command": "/usr/bin/c++ -DADS_STATIC -DQT_CORE_LIB -DQT_GUI_LIB -DQT_NETWORK_LIB -DQT_NO_DEBUG -DQT_NO_KEYWORDS -DQT_WIDGETS_LIB -I/home/robot/EtherCATapp_v3/build/EtCapp_autogen/include -I/home/robot/EtherCATapp_v3 -I/home/robot/EtherCATapp_v3/third_party/Qt-Advanced-Docking-System/src -I/home/robot/EtherCATapp_v3/build/third_party/Qt-Advanced-Docking-System/src -isystem /usr/include/x86_64-linux-gnu/qt5 -isystem /usr/include/x86_64-linux-gnu/qt5/QtWidgets -isystem /usr/include/x86_64-linux-gnu/qt5/QtGui -isystem /usr/include/x86_64-linux-gnu/qt5/QtCore -isystem /usr/lib/x86_64-linux-gnu/qt5/mkspecs/linux-g++ -isystem /usr/include/x86_64-linux-gnu/qt5/QtNetwork -fPIC -std=gnu++17 -o CMakeFiles/EtCapp.dir/editor/codeeditor.cpp.o -c /home/robot/EtherCATapp_v3/editor/codeeditor.cpp",
   "file": "/home/robot/EtherCATapp_v3/editor/codeeditor.cpp"
 },

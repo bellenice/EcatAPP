@@ -59,6 +59,7 @@ protected:
 private Q_SLOTS:
     void onPhase(etcapp::SessionPhase phase);
     void onSnapshot(const etcapp::Snapshot &snap);
+    void onLimits(const QVector<double> &vmax, const QVector<double> &amax, const QVector<double> &jerk);
 
 private:
     struct AxisRow {
@@ -120,6 +121,8 @@ private:
     bool m_haveSnap = false;
     bool m_ready = false;
     bool m_limitsLoaded = false;
+    bool m_limitsBusy = false;
+    bool m_autoLimits = true;
     int m_axes = 0;
     QString m_unitSig;
 

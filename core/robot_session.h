@@ -3,9 +3,15 @@
 
 #include "core/gateway_types.h"
 
+#include <QMutex>
 #include <QObject>
 #include <QString>
+#include <QVector>
 
+#include <atomic>
+#include <functional>
+
+class QThread;
 class QTimer;
 
 namespace etcapp {
@@ -14,7 +20,7 @@ class GatewayClient;
 
 /**
  * 独占一条 gateway 连接的会话：连接 → OPEN → START → 命令/快照。
- * 手动点动与后续 Python Runner 都应经本类代发，避免双 TCP。
+ * 手动点动经本类发到网关。脚本运行时套接字借给 ScriptBridge 转发，不另开连接。
  */
 class RobotSession : public QObject
 {
@@ -30,18 +36,29 @@ public:
     explicit RobotSession(QObject *parent = nullptr);
     ~RobotSession() override;
 
-    SessionPhase phase() const { return m_phase; }
-    qint64 handleId() const { return m_handleId; }
-    QString lastError() const { return m_lastError; }
-    Snapshot lastSnapshot() const { return m_lastSnapshot; }
-    bool hasMachine() const { return m_handleId >= 0; }
+    SessionPhase phase() const;
+    qint64 handleId() const;
+    QString lastError() const;
+    Snapshot lastSnapshot() const;
+    bool hasMachine() const;
 
     GatewayClient *client() const { return m_client; }
 
-    QString host() const { return m_host; }
-    quint16 port() const { return m_port; }
-    OpenMode openMode() const { return m_openMode; }
-    QString machinePath() const { return m_machinePath; }
+    QString host() const;
+    quint16 port() const;
+    OpenMode openMode() const;
+    QString machinePath() const;
+
+    /** 测试里需要同步等到网关回复。界面上保持关闭，避免卡住。 */
+    void setCallsBlocking(bool on) { m_blockCalls.store(on); }
+    bool callsBlocking() const { return m_blockCalls.load(); }
+
+    /** 正在等网关回复。关掉窗口或点断开时，用来打断这次等待。 */
+    bool ioBusy() const;
+    void abortIo();
+
+    /** 把一段只碰会话、不碰界面的工作丢到通讯线程，按提交顺序执行。 */
+    void post(const std::function<void()> &fn);
 
     /** 空=Mock，"DEFAULT"=Default，否则机型文件路径。 */
     QString machineEnvValue() const;
@@ -101,7 +118,7 @@ public Q_SLOTS:
                   double vmax, double amax);
     bool moveCart(const QVector<double> &start, const QVector<double> &end,
                   double vmax, double amax);
-    /** 阻塞直到到位、故障或超时。会暂时停住界面线程。 */
+    /** 等到到位、故障或超时。界面调用只是提交，不卡住窗口。 */
     bool waitIdle(int timeoutMs, double tol = 1e-3);
     bool setAxisLimits(int axis, double vmax, double amax, double jerk);
     bool getAxisLimits(int axis, double &vmax, double &amax, double &jerk);
@@ -109,17 +126,35 @@ public Q_SLOTS:
     bool setLookahead(bool enable, double blendMm);
     bool pathEnd();
     bool fetchSnapshot();
+    /** 读完全部轴限幅后发 limitsUpdated，不占用界面线程。 */
+    void refreshLimits();
 
     void setPollingEnabled(bool on);
     void setPollIntervalMs(int ms);
+
+    /** 脚本转发：暂停快照轮询，命令仍走这条连接。可在通讯线程外调用。 */
+    bool beginRelay();
+    void endRelay();
+    CommandResult relayExchange(const QString &line, int timeoutMs);
+    void flushPendingInject();
+    void postInject(const QString &line);
+    bool relayActive() const { return m_relay.load(); }
 
 Q_SIGNALS:
     void phaseChanged(etcapp::SessionPhase phase);
     void logMessage(const QString &line);
     void snapshotUpdated(const etcapp::Snapshot &snap);
+    void faultDetailReady(const QString &detail);
+    void limitsUpdated(const QVector<double> &vmax, const QVector<double> &amax, const QVector<double> &jerk);
     void errorOccurred(const QString &message);
 
 private:
+    bool onIo() const;
+    bool offIoBool(const std::function<bool()> &fn);
+    void offIoVoid(const std::function<void()> &fn);
+    void publishHandle(qint64 id);
+    void publishLink(const QString &host, quint16 port, OpenMode mode, const QString &path, bool have);
+
     bool requireHandle();
     bool runChecked(const QString &cmd, const QString &what);
     bool movePoseCmd(const QString &opcode, const QVector<double> &start,
@@ -131,16 +166,23 @@ private:
 
     GatewayClient *m_client = nullptr;
     QTimer *m_pollTimer = nullptr;
+    QThread *m_ioThread = nullptr;
+    QObject *m_hub = nullptr;
+    mutable QMutex m_stateMu;
     SessionPhase m_phase = SessionPhase::Disconnected;
     qint64 m_handleId = -1;
     QString m_lastError;
     Snapshot m_lastSnapshot;
+    bool m_faultAnnounced = false;
 
     QString m_host;
     quint16 m_port = 5555;
     OpenMode m_openMode = OpenMode::Mock;
     QString m_machinePath;
     bool m_haveLastSettings = false;
+    std::atomic<bool> m_relay{false};
+    std::atomic<bool> m_blockCalls{false};
+    std::atomic<bool> m_aborting{false};
 };
 
 } // namespace etcapp

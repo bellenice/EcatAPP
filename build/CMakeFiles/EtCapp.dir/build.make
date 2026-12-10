@@ -175,10 +175,24 @@ CMakeFiles/EtCapp.dir/core/script_runner.cpp.s: cmake_force
 	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green "Compiling CXX source to assembly CMakeFiles/EtCapp.dir/core/script_runner.cpp.s"
 	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -S /home/robot/EtherCATapp_v3/core/script_runner.cpp -o CMakeFiles/EtCapp.dir/core/script_runner.cpp.s
 
+CMakeFiles/EtCapp.dir/core/script_bridge.cpp.o: CMakeFiles/EtCapp.dir/flags.make
+CMakeFiles/EtCapp.dir/core/script_bridge.cpp.o: ../core/script_bridge.cpp
+CMakeFiles/EtCapp.dir/core/script_bridge.cpp.o: CMakeFiles/EtCapp.dir/compiler_depend.ts
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/home/robot/EtherCATapp_v3/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_8) "Building CXX object CMakeFiles/EtCapp.dir/core/script_bridge.cpp.o"
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/EtCapp.dir/core/script_bridge.cpp.o -MF CMakeFiles/EtCapp.dir/core/script_bridge.cpp.o.d -o CMakeFiles/EtCapp.dir/core/script_bridge.cpp.o -c /home/robot/EtherCATapp_v3/core/script_bridge.cpp
+
+CMakeFiles/EtCapp.dir/core/script_bridge.cpp.i: cmake_force
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green "Preprocessing CXX source to CMakeFiles/EtCapp.dir/core/script_bridge.cpp.i"
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -E /home/robot/EtherCATapp_v3/core/script_bridge.cpp > CMakeFiles/EtCapp.dir/core/script_bridge.cpp.i
+
+CMakeFiles/EtCapp.dir/core/script_bridge.cpp.s: cmake_force
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green "Compiling CXX source to assembly CMakeFiles/EtCapp.dir/core/script_bridge.cpp.s"
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -S /home/robot/EtherCATapp_v3/core/script_bridge.cpp -o CMakeFiles/EtCapp.dir/core/script_bridge.cpp.s
+
 CMakeFiles/EtCapp.dir/editor/codeeditor.cpp.o: CMakeFiles/EtCapp.dir/flags.make
 CMakeFiles/EtCapp.dir/editor/codeeditor.cpp.o: ../editor/codeeditor.cpp
 CMakeFiles/EtCapp.dir/editor/codeeditor.cpp.o: CMakeFiles/EtCapp.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/home/robot/EtherCATapp_v3/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_8) "Building CXX object CMakeFiles/EtCapp.dir/editor/codeeditor.cpp.o"
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/home/robot/EtherCATapp_v3/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_9) "Building CXX object CMakeFiles/EtCapp.dir/editor/codeeditor.cpp.o"
 	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/EtCapp.dir/editor/codeeditor.cpp.o -MF CMakeFiles/EtCapp.dir/editor/codeeditor.cpp.o.d -o CMakeFiles/EtCapp.dir/editor/codeeditor.cpp.o -c /home/robot/EtherCATapp_v3/editor/codeeditor.cpp
 
 CMakeFiles/EtCapp.dir/editor/codeeditor.cpp.i: cmake_force
@@ -192,7 +206,7 @@ CMakeFiles/EtCapp.dir/editor/codeeditor.cpp.s: cmake_force
 CMakeFiles/EtCapp.dir/editor/scriptpage.cpp.o: CMakeFiles/EtCapp.dir/flags.make
 CMakeFiles/EtCapp.dir/editor/scriptpage.cpp.o: ../editor/scriptpage.cpp
 CMakeFiles/EtCapp.dir/editor/scriptpage.cpp.o: CMakeFiles/EtCapp.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/home/robot/EtherCATapp_v3/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_9) "Building CXX object CMakeFiles/EtCapp.dir/editor/scriptpage.cpp.o"
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/home/robot/EtherCATapp_v3/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_10) "Building CXX object CMakeFiles/EtCapp.dir/editor/scriptpage.cpp.o"
 	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/EtCapp.dir/editor/scriptpage.cpp.o -MF CMakeFiles/EtCapp.dir/editor/scriptpage.cpp.o.d -o CMakeFiles/EtCapp.dir/editor/scriptpage.cpp.o -c /home/robot/EtherCATapp_v3/editor/scriptpage.cpp
 
 CMakeFiles/EtCapp.dir/editor/scriptpage.cpp.i: cmake_force
@@ -206,7 +220,7 @@ CMakeFiles/EtCapp.dir/editor/scriptpage.cpp.s: cmake_force
 CMakeFiles/EtCapp.dir/widgets/axisparameters.cpp.o: CMakeFiles/EtCapp.dir/flags.make
 CMakeFiles/EtCapp.dir/widgets/axisparameters.cpp.o: ../widgets/axisparameters.cpp
 CMakeFiles/EtCapp.dir/widgets/axisparameters.cpp.o: CMakeFiles/EtCapp.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/home/robot/EtherCATapp_v3/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_10) "Building CXX object CMakeFiles/EtCapp.dir/widgets/axisparameters.cpp.o"
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/home/robot/EtherCATapp_v3/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_11) "Building CXX object CMakeFiles/EtCapp.dir/widgets/axisparameters.cpp.o"
 	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/EtCapp.dir/widgets/axisparameters.cpp.o -MF CMakeFiles/EtCapp.dir/widgets/axisparameters.cpp.o.d -o CMakeFiles/EtCapp.dir/widgets/axisparameters.cpp.o -c /home/robot/EtherCATapp_v3/widgets/axisparameters.cpp
 
 CMakeFiles/EtCapp.dir/widgets/axisparameters.cpp.i: cmake_force
@@ -220,7 +234,7 @@ CMakeFiles/EtCapp.dir/widgets/axisparameters.cpp.s: cmake_force
 CMakeFiles/EtCapp.dir/widgets/outputpanel.cpp.o: CMakeFiles/EtCapp.dir/flags.make
 CMakeFiles/EtCapp.dir/widgets/outputpanel.cpp.o: ../widgets/outputpanel.cpp
 CMakeFiles/EtCapp.dir/widgets/outputpanel.cpp.o: CMakeFiles/EtCapp.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/home/robot/EtherCATapp_v3/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_11) "Building CXX object CMakeFiles/EtCapp.dir/widgets/outputpanel.cpp.o"
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/home/robot/EtherCATapp_v3/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_12) "Building CXX object CMakeFiles/EtCapp.dir/widgets/outputpanel.cpp.o"
 	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/EtCapp.dir/widgets/outputpanel.cpp.o -MF CMakeFiles/EtCapp.dir/widgets/outputpanel.cpp.o.d -o CMakeFiles/EtCapp.dir/widgets/outputpanel.cpp.o -c /home/robot/EtherCATapp_v3/widgets/outputpanel.cpp
 
 CMakeFiles/EtCapp.dir/widgets/outputpanel.cpp.i: cmake_force
@@ -234,7 +248,7 @@ CMakeFiles/EtCapp.dir/widgets/outputpanel.cpp.s: cmake_force
 CMakeFiles/EtCapp.dir/widgets/toolpage.cpp.o: CMakeFiles/EtCapp.dir/flags.make
 CMakeFiles/EtCapp.dir/widgets/toolpage.cpp.o: ../widgets/toolpage.cpp
 CMakeFiles/EtCapp.dir/widgets/toolpage.cpp.o: CMakeFiles/EtCapp.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/home/robot/EtherCATapp_v3/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_12) "Building CXX object CMakeFiles/EtCapp.dir/widgets/toolpage.cpp.o"
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/home/robot/EtherCATapp_v3/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_13) "Building CXX object CMakeFiles/EtCapp.dir/widgets/toolpage.cpp.o"
 	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/EtCapp.dir/widgets/toolpage.cpp.o -MF CMakeFiles/EtCapp.dir/widgets/toolpage.cpp.o.d -o CMakeFiles/EtCapp.dir/widgets/toolpage.cpp.o -c /home/robot/EtherCATapp_v3/widgets/toolpage.cpp
 
 CMakeFiles/EtCapp.dir/widgets/toolpage.cpp.i: cmake_force
@@ -248,7 +262,7 @@ CMakeFiles/EtCapp.dir/widgets/toolpage.cpp.s: cmake_force
 CMakeFiles/EtCapp.dir/widgets/statuspanel.cpp.o: CMakeFiles/EtCapp.dir/flags.make
 CMakeFiles/EtCapp.dir/widgets/statuspanel.cpp.o: ../widgets/statuspanel.cpp
 CMakeFiles/EtCapp.dir/widgets/statuspanel.cpp.o: CMakeFiles/EtCapp.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/home/robot/EtherCATapp_v3/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_13) "Building CXX object CMakeFiles/EtCapp.dir/widgets/statuspanel.cpp.o"
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/home/robot/EtherCATapp_v3/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_14) "Building CXX object CMakeFiles/EtCapp.dir/widgets/statuspanel.cpp.o"
 	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/EtCapp.dir/widgets/statuspanel.cpp.o -MF CMakeFiles/EtCapp.dir/widgets/statuspanel.cpp.o.d -o CMakeFiles/EtCapp.dir/widgets/statuspanel.cpp.o -c /home/robot/EtherCATapp_v3/widgets/statuspanel.cpp
 
 CMakeFiles/EtCapp.dir/widgets/statuspanel.cpp.i: cmake_force
@@ -262,7 +276,7 @@ CMakeFiles/EtCapp.dir/widgets/statuspanel.cpp.s: cmake_force
 CMakeFiles/EtCapp.dir/widgets/connectdialog.cpp.o: CMakeFiles/EtCapp.dir/flags.make
 CMakeFiles/EtCapp.dir/widgets/connectdialog.cpp.o: ../widgets/connectdialog.cpp
 CMakeFiles/EtCapp.dir/widgets/connectdialog.cpp.o: CMakeFiles/EtCapp.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/home/robot/EtherCATapp_v3/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_14) "Building CXX object CMakeFiles/EtCapp.dir/widgets/connectdialog.cpp.o"
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/home/robot/EtherCATapp_v3/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_15) "Building CXX object CMakeFiles/EtCapp.dir/widgets/connectdialog.cpp.o"
 	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/EtCapp.dir/widgets/connectdialog.cpp.o -MF CMakeFiles/EtCapp.dir/widgets/connectdialog.cpp.o.d -o CMakeFiles/EtCapp.dir/widgets/connectdialog.cpp.o -c /home/robot/EtherCATapp_v3/widgets/connectdialog.cpp
 
 CMakeFiles/EtCapp.dir/widgets/connectdialog.cpp.i: cmake_force
@@ -276,7 +290,7 @@ CMakeFiles/EtCapp.dir/widgets/connectdialog.cpp.s: cmake_force
 CMakeFiles/EtCapp.dir/widgets/visualpage.cpp.o: CMakeFiles/EtCapp.dir/flags.make
 CMakeFiles/EtCapp.dir/widgets/visualpage.cpp.o: ../widgets/visualpage.cpp
 CMakeFiles/EtCapp.dir/widgets/visualpage.cpp.o: CMakeFiles/EtCapp.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/home/robot/EtherCATapp_v3/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_15) "Building CXX object CMakeFiles/EtCapp.dir/widgets/visualpage.cpp.o"
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/home/robot/EtherCATapp_v3/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_16) "Building CXX object CMakeFiles/EtCapp.dir/widgets/visualpage.cpp.o"
 	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/EtCapp.dir/widgets/visualpage.cpp.o -MF CMakeFiles/EtCapp.dir/widgets/visualpage.cpp.o.d -o CMakeFiles/EtCapp.dir/widgets/visualpage.cpp.o -c /home/robot/EtherCATapp_v3/widgets/visualpage.cpp
 
 CMakeFiles/EtCapp.dir/widgets/visualpage.cpp.i: cmake_force
@@ -290,7 +304,7 @@ CMakeFiles/EtCapp.dir/widgets/visualpage.cpp.s: cmake_force
 CMakeFiles/EtCapp.dir/widgets/icons.cpp.o: CMakeFiles/EtCapp.dir/flags.make
 CMakeFiles/EtCapp.dir/widgets/icons.cpp.o: ../widgets/icons.cpp
 CMakeFiles/EtCapp.dir/widgets/icons.cpp.o: CMakeFiles/EtCapp.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/home/robot/EtherCATapp_v3/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_16) "Building CXX object CMakeFiles/EtCapp.dir/widgets/icons.cpp.o"
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/home/robot/EtherCATapp_v3/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_17) "Building CXX object CMakeFiles/EtCapp.dir/widgets/icons.cpp.o"
 	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/EtCapp.dir/widgets/icons.cpp.o -MF CMakeFiles/EtCapp.dir/widgets/icons.cpp.o.d -o CMakeFiles/EtCapp.dir/widgets/icons.cpp.o -c /home/robot/EtherCATapp_v3/widgets/icons.cpp
 
 CMakeFiles/EtCapp.dir/widgets/icons.cpp.i: cmake_force
@@ -304,7 +318,7 @@ CMakeFiles/EtCapp.dir/widgets/icons.cpp.s: cmake_force
 CMakeFiles/EtCapp.dir/widgets/manualpage.cpp.o: CMakeFiles/EtCapp.dir/flags.make
 CMakeFiles/EtCapp.dir/widgets/manualpage.cpp.o: ../widgets/manualpage.cpp
 CMakeFiles/EtCapp.dir/widgets/manualpage.cpp.o: CMakeFiles/EtCapp.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/home/robot/EtherCATapp_v3/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_17) "Building CXX object CMakeFiles/EtCapp.dir/widgets/manualpage.cpp.o"
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/home/robot/EtherCATapp_v3/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_18) "Building CXX object CMakeFiles/EtCapp.dir/widgets/manualpage.cpp.o"
 	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/EtCapp.dir/widgets/manualpage.cpp.o -MF CMakeFiles/EtCapp.dir/widgets/manualpage.cpp.o.d -o CMakeFiles/EtCapp.dir/widgets/manualpage.cpp.o -c /home/robot/EtherCATapp_v3/widgets/manualpage.cpp
 
 CMakeFiles/EtCapp.dir/widgets/manualpage.cpp.i: cmake_force
@@ -318,7 +332,7 @@ CMakeFiles/EtCapp.dir/widgets/manualpage.cpp.s: cmake_force
 CMakeFiles/EtCapp.dir/widgets/flowcanvas.cpp.o: CMakeFiles/EtCapp.dir/flags.make
 CMakeFiles/EtCapp.dir/widgets/flowcanvas.cpp.o: ../widgets/flowcanvas.cpp
 CMakeFiles/EtCapp.dir/widgets/flowcanvas.cpp.o: CMakeFiles/EtCapp.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/home/robot/EtherCATapp_v3/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_18) "Building CXX object CMakeFiles/EtCapp.dir/widgets/flowcanvas.cpp.o"
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/home/robot/EtherCATapp_v3/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_19) "Building CXX object CMakeFiles/EtCapp.dir/widgets/flowcanvas.cpp.o"
 	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/EtCapp.dir/widgets/flowcanvas.cpp.o -MF CMakeFiles/EtCapp.dir/widgets/flowcanvas.cpp.o.d -o CMakeFiles/EtCapp.dir/widgets/flowcanvas.cpp.o -c /home/robot/EtherCATapp_v3/widgets/flowcanvas.cpp
 
 CMakeFiles/EtCapp.dir/widgets/flowcanvas.cpp.i: cmake_force
@@ -332,7 +346,7 @@ CMakeFiles/EtCapp.dir/widgets/flowcanvas.cpp.s: cmake_force
 CMakeFiles/EtCapp.dir/widgets/flowmodel.cpp.o: CMakeFiles/EtCapp.dir/flags.make
 CMakeFiles/EtCapp.dir/widgets/flowmodel.cpp.o: ../widgets/flowmodel.cpp
 CMakeFiles/EtCapp.dir/widgets/flowmodel.cpp.o: CMakeFiles/EtCapp.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/home/robot/EtherCATapp_v3/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_19) "Building CXX object CMakeFiles/EtCapp.dir/widgets/flowmodel.cpp.o"
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/home/robot/EtherCATapp_v3/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_20) "Building CXX object CMakeFiles/EtCapp.dir/widgets/flowmodel.cpp.o"
 	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/EtCapp.dir/widgets/flowmodel.cpp.o -MF CMakeFiles/EtCapp.dir/widgets/flowmodel.cpp.o.d -o CMakeFiles/EtCapp.dir/widgets/flowmodel.cpp.o -c /home/robot/EtherCATapp_v3/widgets/flowmodel.cpp
 
 CMakeFiles/EtCapp.dir/widgets/flowmodel.cpp.i: cmake_force
@@ -346,7 +360,7 @@ CMakeFiles/EtCapp.dir/widgets/flowmodel.cpp.s: cmake_force
 CMakeFiles/EtCapp.dir/widgets/flowprops.cpp.o: CMakeFiles/EtCapp.dir/flags.make
 CMakeFiles/EtCapp.dir/widgets/flowprops.cpp.o: ../widgets/flowprops.cpp
 CMakeFiles/EtCapp.dir/widgets/flowprops.cpp.o: CMakeFiles/EtCapp.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/home/robot/EtherCATapp_v3/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_20) "Building CXX object CMakeFiles/EtCapp.dir/widgets/flowprops.cpp.o"
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/home/robot/EtherCATapp_v3/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_21) "Building CXX object CMakeFiles/EtCapp.dir/widgets/flowprops.cpp.o"
 	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/EtCapp.dir/widgets/flowprops.cpp.o -MF CMakeFiles/EtCapp.dir/widgets/flowprops.cpp.o.d -o CMakeFiles/EtCapp.dir/widgets/flowprops.cpp.o -c /home/robot/EtherCATapp_v3/widgets/flowprops.cpp
 
 CMakeFiles/EtCapp.dir/widgets/flowprops.cpp.i: cmake_force
@@ -360,7 +374,7 @@ CMakeFiles/EtCapp.dir/widgets/flowprops.cpp.s: cmake_force
 CMakeFiles/EtCapp.dir/widgets/projecttree.cpp.o: CMakeFiles/EtCapp.dir/flags.make
 CMakeFiles/EtCapp.dir/widgets/projecttree.cpp.o: ../widgets/projecttree.cpp
 CMakeFiles/EtCapp.dir/widgets/projecttree.cpp.o: CMakeFiles/EtCapp.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/home/robot/EtherCATapp_v3/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_21) "Building CXX object CMakeFiles/EtCapp.dir/widgets/projecttree.cpp.o"
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/home/robot/EtherCATapp_v3/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_22) "Building CXX object CMakeFiles/EtCapp.dir/widgets/projecttree.cpp.o"
 	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/EtCapp.dir/widgets/projecttree.cpp.o -MF CMakeFiles/EtCapp.dir/widgets/projecttree.cpp.o.d -o CMakeFiles/EtCapp.dir/widgets/projecttree.cpp.o -c /home/robot/EtherCATapp_v3/widgets/projecttree.cpp
 
 CMakeFiles/EtCapp.dir/widgets/projecttree.cpp.i: cmake_force
@@ -374,7 +388,7 @@ CMakeFiles/EtCapp.dir/widgets/projecttree.cpp.s: cmake_force
 CMakeFiles/EtCapp.dir/EtCapp_autogen/3YJK5W5UP7/qrc_resources.cpp.o: CMakeFiles/EtCapp.dir/flags.make
 CMakeFiles/EtCapp.dir/EtCapp_autogen/3YJK5W5UP7/qrc_resources.cpp.o: EtCapp_autogen/3YJK5W5UP7/qrc_resources.cpp
 CMakeFiles/EtCapp.dir/EtCapp_autogen/3YJK5W5UP7/qrc_resources.cpp.o: CMakeFiles/EtCapp.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/home/robot/EtherCATapp_v3/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_22) "Building CXX object CMakeFiles/EtCapp.dir/EtCapp_autogen/3YJK5W5UP7/qrc_resources.cpp.o"
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/home/robot/EtherCATapp_v3/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_23) "Building CXX object CMakeFiles/EtCapp.dir/EtCapp_autogen/3YJK5W5UP7/qrc_resources.cpp.o"
 	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/EtCapp.dir/EtCapp_autogen/3YJK5W5UP7/qrc_resources.cpp.o -MF CMakeFiles/EtCapp.dir/EtCapp_autogen/3YJK5W5UP7/qrc_resources.cpp.o.d -o CMakeFiles/EtCapp.dir/EtCapp_autogen/3YJK5W5UP7/qrc_resources.cpp.o -c /home/robot/EtherCATapp_v3/build/EtCapp_autogen/3YJK5W5UP7/qrc_resources.cpp
 
 CMakeFiles/EtCapp.dir/EtCapp_autogen/3YJK5W5UP7/qrc_resources.cpp.i: cmake_force
@@ -393,6 +407,7 @@ EtCapp_OBJECTS = \
 "CMakeFiles/EtCapp.dir/core/gateway_client.cpp.o" \
 "CMakeFiles/EtCapp.dir/core/robot_session.cpp.o" \
 "CMakeFiles/EtCapp.dir/core/script_runner.cpp.o" \
+"CMakeFiles/EtCapp.dir/core/script_bridge.cpp.o" \
 "CMakeFiles/EtCapp.dir/editor/codeeditor.cpp.o" \
 "CMakeFiles/EtCapp.dir/editor/scriptpage.cpp.o" \
 "CMakeFiles/EtCapp.dir/widgets/axisparameters.cpp.o" \
@@ -418,6 +433,7 @@ EtCapp: CMakeFiles/EtCapp.dir/mainwindow.cpp.o
 EtCapp: CMakeFiles/EtCapp.dir/core/gateway_client.cpp.o
 EtCapp: CMakeFiles/EtCapp.dir/core/robot_session.cpp.o
 EtCapp: CMakeFiles/EtCapp.dir/core/script_runner.cpp.o
+EtCapp: CMakeFiles/EtCapp.dir/core/script_bridge.cpp.o
 EtCapp: CMakeFiles/EtCapp.dir/editor/codeeditor.cpp.o
 EtCapp: CMakeFiles/EtCapp.dir/editor/scriptpage.cpp.o
 EtCapp: CMakeFiles/EtCapp.dir/widgets/axisparameters.cpp.o
@@ -440,7 +456,7 @@ EtCapp: /usr/lib/x86_64-linux-gnu/libQt5Widgets.so.5.15.3
 EtCapp: /usr/lib/x86_64-linux-gnu/libQt5Gui.so.5.15.3
 EtCapp: /usr/lib/x86_64-linux-gnu/libQt5Core.so.5.15.3
 EtCapp: CMakeFiles/EtCapp.dir/link.txt
-	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --bold --progress-dir=/home/robot/EtherCATapp_v3/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_23) "Linking CXX executable EtCapp"
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --bold --progress-dir=/home/robot/EtherCATapp_v3/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_24) "Linking CXX executable EtCapp"
 	$(CMAKE_COMMAND) -E cmake_link_script CMakeFiles/EtCapp.dir/link.txt --verbose=$(VERBOSE)
 
 # Rule to build all files generated by this target.

@@ -1,6 +1,7 @@
 #include "mainwindow.h"
 
 #include "core/robot_session.h"
+#include "core/script_bridge.h"
 #include "core/script_runner.h"
 #include "editor/scriptpage.h"
 #include "widgets/connectdialog.h"
@@ -44,6 +45,7 @@
 #include <QTabBar>
 #include <QTabWidget>
 #include <QTableWidget>
+#include <QThread>
 #include <QTimer>
 #include <QToolBar>
 #include <QToolButton>
@@ -110,6 +112,7 @@ MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent)
     , m_session(new etcapp::RobotSession(this))
     , m_runner(new etcapp::ScriptRunner(this))
+    , m_bridge(new etcapp::ScriptBridge(this))
 {
     setWindowTitle(tr("EtCATapp"));
     resize(1480, 900);
@@ -121,7 +124,7 @@ MainWindow::MainWindow(QWidget *parent)
 
     m_scriptPage = new ScriptPage;
     m_scriptPage->setSourceText(QStringLiteral(
-        "# 全局已有 robot 对象 r。运行前软件会释放网关，由脚本独占。\n"
+        "# 全局已有 robot 对象 r。界面已连接时，脚本经本机转发，不另开网关。\n"
         "r.enable()\n"
         "r.home()\n"
         "r.wait_idle(8000)\n"
@@ -264,8 +267,14 @@ MainWindow::MainWindow(QWidget *parent)
 
 MainWindow::~MainWindow()
 {
+    if (m_session && m_session->ioBusy())
+        m_session->abortIo();
+    if (m_bridge && m_bridge->active())
+        m_bridge->requestStop(true);
     if (m_runner && m_runner->isRunning())
         m_runner->stop();
+    if (m_bridge)
+        m_bridge->stop();
     if (m_session) {
         // 先断开信号再断网关：~RobotSession 还会再 disconnect 一次并发 logMessage，
         // 那时 MainWindow 已析构一半，log() 里的 statusBar() 会崩溃。
@@ -363,13 +372,11 @@ void MainWindow::wireSession()
         refreshStatusBar();
         updateActionEnable();
     });
+    QObject::connect(m_session, &etcapp::RobotSession::faultDetailReady, this,
+                     [this](const QString &detail) { m_status->setFaultDetail(detail); });
     QObject::connect(m_session, &etcapp::RobotSession::snapshotUpdated, this,
                      [this](const etcapp::Snapshot &snap) {
                          m_status->updateSnapshot(snap);
-                         const bool faultNow = snap.fault() || snap.state == 5;
-                         if (faultNow && !m_prevFault)
-                             m_status->setFaultDetail(m_session->controllerLastError());
-                         m_prevFault = faultNow;
                          if (m_scope) {
                              std::vector<double> values;
                              for (int i = 0; i < snap.joints.size() && i < 8; ++i)
@@ -407,6 +414,8 @@ void MainWindow::wireRunner()
     QObject::connect(m_runner, &etcapp::ScriptRunner::finished, this, &MainWindow::onScriptFinished);
     QObject::connect(m_runner, &etcapp::ScriptRunner::runningChanged, this,
                      [this](bool) { updateActionEnable(); });
+    QObject::connect(m_bridge, &etcapp::ScriptBridge::logMessage, this,
+                     [this](const QString &line) { log(line); });
 }
 
 void MainWindow::updateActionEnable()
@@ -725,24 +734,30 @@ void MainWindow::onConnect()
         QMessageBox::warning(this, tr("连接"), tr("请选择机型 JSON 文件"));
         return;
     }
-    if (!m_session->connectGateway(dlg.host(), dlg.port())) {
-        QMessageBox::critical(this, tr("连接失败"), m_session->lastError());
-        return;
-    }
-    const bool autoStart = dlg.openMode() == etcapp::RobotSession::OpenMode::Mock;
-    if (!m_session->openMachine(dlg.openMode(), dlg.machinePath(), autoStart)) {
-        QMessageBox::critical(this, tr("打开机型失败"), m_session->lastError());
-        m_session->disconnectGateway();
-        return;
-    }
-    if (m_project.isOpen() && dlg.openMode() == etcapp::RobotSession::OpenMode::MachineFile)
-        m_project.machine = dlg.machinePath();
-    if (m_projectTree)
-        m_projectTree->setProject(m_project);
-    if (autoStart)
-        log(tr("已连接（MOCK）并启动 RT"));
-    else
-        log(tr("机型已 OPEN。请确认 ethercat slaves 后再点「启动RT」。不要在从站未齐时 START。"));
+    const auto mode = dlg.openMode();
+    const QString path = dlg.machinePath();
+    const QString host = dlg.host();
+    const quint16 port = dlg.port();
+    const bool autoStart = mode == etcapp::RobotSession::OpenMode::Mock;
+    log(tr("正在连接 %1:%2 …").arg(host).arg(port));
+    m_session->post([this, host, port, mode, path, autoStart] {
+        if (!m_session->connectGateway(host, port))
+            return;
+        if (!m_session->openMachine(mode, path, autoStart)) {
+            m_session->disconnectGateway();
+            return;
+        }
+        const QString done = autoStart
+            ? tr("已连接（MOCK）并启动 RT")
+            : tr("机型已 OPEN。请确认 ethercat slaves 后再点「启动RT」。不要在从站未齐时 START。");
+        QMetaObject::invokeMethod(this, [this, done, mode, path] {
+            if (m_project.isOpen() && mode == etcapp::RobotSession::OpenMode::MachineFile)
+                m_project.machine = path;
+            if (m_projectTree)
+                m_projectTree->setProject(m_project);
+            log(done);
+        }, Qt::QueuedConnection);
+    });
 }
 
 void MainWindow::onDisconnect()
@@ -769,15 +784,20 @@ void MainWindow::onDisable()
 
 void MainWindow::onEstop()
 {
-    // 脚本运行中：网关由脚本独占，终止脚本进程 = 断开其 TCP，网关会对该连接做 Quick Stop。
     if (m_runner && m_runner->isRunning()) {
-        m_runner->stop();
-        log(tr("急停：已终止脚本。网关接回后如驱动器仍使能，请再按一次急停。"));
+        if (m_bridge && m_bridge->active()) {
+            m_bridge->requestStop(true);
+            m_runner->stop();
+            log(tr("急停：已终止脚本，并在当前连接上急停。实时任务保持。"));
+        } else {
+            m_runner->stop();
+            log(tr("急停：已终止脚本。网关接回后如驱动器仍使能，请再按一次急停。"));
+        }
         return;
     }
     if (m_session->hasMachine()) {
-        if (!m_session->estop())
-            log(tr("急停指令未确认成功，请立即断开驱动器电源！"));
+        m_session->estop();
+        log(tr("已下发急停"));
     } else {
         log(tr("当前无会话句柄，无法急停。"));
     }
@@ -791,11 +811,8 @@ void MainWindow::onClearFault()
 
 void MainWindow::onStartRt()
 {
-    if (!m_session->startRt()) {
-        QMessageBox::critical(this, tr("启动 RT 失败"), m_session->lastError());
-        return;
-    }
-    log(tr("RT 已启动"));
+    log(tr("正在启动 RT…"));
+    m_session->startRt();
 }
 
 void MainWindow::onStopRt()
@@ -998,24 +1015,44 @@ bool MainWindow::startRun(const QString &source, const QSet<int> &breakpoints, b
     }
 
     const bool had = m_session->hasMachine() || m_session->phase() != SessionPhase::Disconnected;
-    const QString host = m_session->host().isEmpty() ? QStringLiteral("127.0.0.1") : m_session->host();
-    const quint16 port = m_session->port() ? m_session->port() : 5555;
+    QString host = m_session->host().isEmpty() ? QStringLiteral("127.0.0.1") : m_session->host();
+    quint16 port = m_session->port() ? m_session->port() : 5555;
     const QString machineEnv = m_session->machineEnvValue();
     // 脚本进程里重新 open 的机型默认没有 RT：界面此刻 RT 在跑，就让脚本自动接着启动
     m_runner->setAutoStart(m_session->phase() == SessionPhase::Running);
-    if (had) {
+    bool proxied = false;
+    if (m_session->hasMachine()) {
+        if (!m_bridge->start(m_session)) {
+            log(tr("无法建立脚本转发，已保持网关连接"));
+            return false;
+        }
+        host = QStringLiteral("127.0.0.1");
+        port = m_bridge->port();
+        proxied = true;
+        log(tr("脚本经本机转发，网关连接保持，实时任务不停止"));
+    } else if (had) {
         log(tr("临时释放网关连接，交由脚本独占…"));
+        const bool block = m_session->callsBlocking();
+        m_session->setCallsBlocking(true);
         m_session->disconnectGateway();
+        m_session->setCallsBlocking(block);
     }
     m_flowRun = isFlow;
     if (!m_runner->startWithSource(source, pyLib, host, port, machineEnv, breakpoints, m_runner->bootstrapLineCount())) {
         log(tr("启动脚本失败"));
         m_flowRun = false;
-        if (had)
+        if (proxied)
+            m_bridge->stop();
+        else if (had) {
+            const bool block = m_session->callsBlocking();
+            m_session->setCallsBlocking(true);
             m_session->reconnectLast();
+            m_session->setCallsBlocking(block);
+        }
         return false;
     }
-    m_runner->setProperty("hadSession", had);
+    m_runner->setProperty("hadSession", had && !proxied);
+    m_runner->setProperty("proxied", proxied);
     if (isFlow) {
         log(tr("运行流程图…"));
         m_visualPage->setRunState(1);
@@ -1030,6 +1067,8 @@ bool MainWindow::startRun(const QString &source, const QSet<int> &breakpoints, b
 
 void MainWindow::onStopScript()
 {
+    if (m_bridge && m_bridge->active())
+        m_bridge->requestStop(false);
     m_runner->stop();
 }
 
@@ -1064,26 +1103,41 @@ void MainWindow::onScriptFinished(int code)
         m_flowRun = false;
         m_visualPage->onRunFinished(code);
     }
-    if (m_runner->property("hadSession").toBool())
+    if (m_runner->property("proxied").toBool()) {
+        m_runner->setProperty("proxied", false);
+        if (m_bridge)
+            m_bridge->stop();
+        log(tr("脚本结束，网关连接仍由界面保持"));
+    } else if (m_runner->property("hadSession").toBool()) {
         tryReconnect(8);
+    }
     updateActionEnable();
 }
 
 void MainWindow::tryReconnect(int attemptsLeft)
 {
-    // 脚本刚退出时，网关可能还没释放它的连接，立即重连会被拒绝；隔一会儿再试几次
+    // 脚本刚退出时，网关可能还没释放它的连接。重试放在通讯线程，界面保持可点。
     if (m_session->phase() != SessionPhase::Disconnected || m_runner->isRunning())
         return;
-    if (m_session->reconnectLast()) {
-        log(tr("网关连接已交还"));
-        updateActionEnable();
-        return;
-    }
-    if (attemptsLeft > 1) {
-        QTimer::singleShot(400, this, [this, attemptsLeft] { tryReconnect(attemptsLeft - 1); });
-    } else {
-        log(tr("脚本结束，但重新连接网关失败：%1（可手动点「连接」）").arg(m_session->lastError()));
-    }
+    m_session->post([this, attemptsLeft] {
+        for (int left = attemptsLeft; left > 0; --left) {
+            if (m_session->phase() != SessionPhase::Disconnected)
+                return;
+            if (m_session->reconnectLast()) {
+                QMetaObject::invokeMethod(this, [this] {
+                    log(tr("网关连接已交还"));
+                    updateActionEnable();
+                }, Qt::QueuedConnection);
+                return;
+            }
+            if (left > 1)
+                QThread::msleep(400);
+        }
+        const QString err = m_session->lastError();
+        QMetaObject::invokeMethod(this, [this, err] {
+            log(tr("脚本结束，但重新连接网关失败：%1（可手动点「连接」）").arg(err));
+        }, Qt::QueuedConnection);
+    });
 }
 
 void MainWindow::onMotionRecorded(const QString &line)
