@@ -32,6 +32,7 @@ struct Snapshot {
     QVector<double> joints;
     QVector<double> target;
     double xyz[3] = {0, 0, 0};
+    double abc[3] = {0, 0, 0}; /**< 姿态，度 */
     QVector<quint16> sw;
     QVector<QString> units;
     int state = 0;

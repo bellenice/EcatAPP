@@ -50,6 +50,25 @@ def _pose6(vals, what):
     return " ".join(_num(v) for v in vals)
 
 
+def _rows(rows, width, what, min_n=0):
+    """点表。可以是一串数，或每行 width 个数的列表。返回 (点数, 空格分隔文本)。"""
+    if rows and isinstance(rows[0], (list, tuple)):
+        flat = []
+        for row in rows:
+            if len(row) != width:
+                raise EcsError("ERR -1 INVALID %s_width" % what)
+            flat.extend(row)
+        n = len(rows)
+    else:
+        flat = list(rows or [])
+        if len(flat) % width:
+            raise EcsError("ERR -1 INVALID %s_width" % what)
+        n = len(flat) // width
+    if n < min_n:
+        raise EcsError("ERR -1 INVALID %s_count" % what)
+    return n, " ".join(_num(v) for v in flat)
+
+
 class Robot:
     def __init__(self, host="127.0.0.1", port=5555, timeout=10.0):
         self.host = host
@@ -346,6 +365,147 @@ class Robot:
         self._need()
         self._ok(f"PATH_END {self._hid}")
 
+    def hold(self):
+        """减速停下当前轨迹，周期和使能保持。"""
+        self._need()
+        self._expect_end = None
+        self._ok(f"HOLD {self._hid}")
+
+    def move_arc_r(self, start, end, radius, clockwise, vmax=50.0, amax=200.0):
+        """半径圆弧。clockwise 为真时顺时针。start、end 各 6 个数。"""
+        self._need()
+        self._sync_cart()
+        cw = 1 if clockwise else 0
+        self._ok(
+            f"MOVE_ARC_R {self._hid} {_pose6(start, 'move_arc_r')} "
+            f"{_pose6(end, 'move_arc_r')} {_num(radius)} {cw} {_num(vmax)} {_num(amax)}"
+        )
+        self._expect_end = [float(v) for v in list(end)[:3]]
+
+    def move_arc_via(self, start, via, end, vmax=50.0, amax=200.0):
+        """经过 via 的圆弧。三个位姿各 6 个数。"""
+        self._need()
+        self._sync_cart()
+        self._ok(
+            f"MOVE_ARC_VIA {self._hid} {_pose6(start, 'move_arc_via')} "
+            f"{_pose6(via, 'move_arc_via')} {_pose6(end, 'move_arc_via')} "
+            f"{_num(vmax)} {_num(amax)}"
+        )
+        self._expect_end = [float(v) for v in list(end)[:3]]
+
+    def move_arc_center(self, start, end, center, clockwise, vmax=50.0, amax=200.0):
+        """已知圆心的圆弧。center 是 x y z，单位毫米。"""
+        center = list(center)
+        if len(center) != 3:
+            raise EcsError("ERR -1 INVALID move_arc_center_need_3")
+        self._need()
+        self._sync_cart()
+        cw = 1 if clockwise else 0
+        c = " ".join(_num(v) for v in center)
+        self._ok(
+            f"MOVE_ARC_CENTER {self._hid} {_pose6(start, 'move_arc_center')} "
+            f"{_pose6(end, 'move_arc_center')} {c} {cw} {_num(vmax)} {_num(amax)}"
+        )
+        self._expect_end = [float(v) for v in list(end)[:3]]
+
+    def move_helix(self, start, center, axis, radius, lead, turns, vmax=50.0, amax=200.0):
+        """螺旋线。center、axis 各是 x y z。"""
+        center = list(center)
+        axis = list(axis)
+        if len(center) != 3 or len(axis) != 3:
+            raise EcsError("ERR -1 INVALID move_helix_need_3")
+        self._need()
+        self._sync_cart()
+        self._expect_end = None
+        c = " ".join(_num(v) for v in center)
+        a = " ".join(_num(v) for v in axis)
+        self._ok(
+            f"MOVE_HELIX {self._hid} {_pose6(start, 'move_helix')} {c} {a} "
+            f"{_num(radius)} {_num(lead)} {_num(turns)} {_num(vmax)} {_num(amax)}"
+        )
+
+    def move_poly(self, start, end, order, vmax=50.0, amax=200.0):
+        """多项式过渡。order 常用 3 或 5。"""
+        self._need()
+        self._sync_cart()
+        self._ok(
+            f"MOVE_POLY {self._hid} {_pose6(start, 'move_poly')} "
+            f"{_pose6(end, 'move_poly')} {int(order)} {_num(vmax)} {_num(amax)}"
+        )
+        self._expect_end = [float(v) for v in list(end)[:3]]
+
+    def move_spline(self, points, vmax=50.0, amax=200.0):
+        """笛卡尔样条。points 至少 2 个位姿，每个 6 个数。"""
+        n, body = _rows(points, 6, "move_spline", 2)
+        self._need()
+        self._sync_cart()
+        self._ok(f"MOVE_SPLINE {self._hid} {_num(vmax)} {_num(amax)} {n} {body}")
+        last = points[-1]
+        if isinstance(last, (list, tuple)):
+            self._expect_end = [float(v) for v in list(last)[:3]]
+        else:
+            flat = list(points)
+            self._expect_end = [float(v) for v in flat[-6:-3]]
+
+    def move_t(self, axis, position):
+        """单轴 T 曲线绝对运动。"""
+        self._need()
+        self._cart_stale = True
+        self._expect_end = None
+        self._ok(f"MOVE_T {self._hid} {int(axis)} {_num(position)}")
+
+    def move_spline_axis(self, axis, points):
+        """单轴样条。points 至少 2 个位置。"""
+        n, body = _rows(points, 1, "move_spline_axis", 2)
+        self._need()
+        self._cart_stale = True
+        self._expect_end = None
+        self._ok(f"MOVE_SPLINE_AXIS {self._hid} {int(axis)} {n} {body}")
+
+    def move_pvt(self, axis, points):
+        """单轴 PVT。每点是位置、速度、时间，至少 2 点。"""
+        n, body = _rows(points, 3, "move_pvt", 2)
+        self._need()
+        self._cart_stale = True
+        self._expect_end = None
+        self._ok(f"MOVE_PVT {self._hid} {int(axis)} {n} {body}")
+
+    def gear(self, slave, master, ratio):
+        """电子齿轮。ratio 为 0 时脱开从轴。"""
+        self._need()
+        self._cart_stale = True
+        self._expect_end = None
+        self._ok(f"GEAR {self._hid} {int(slave)} {int(master)} {_num(ratio)}")
+
+    def cam(self, slave, master, table):
+        """电子凸轮。table 每点是主轴位置、从轴位置、从轴速度。空表脱开。"""
+        n, body = _rows(table, 3, "cam", 0)
+        self._need()
+        self._cart_stale = True
+        self._expect_end = None
+        line = f"CAM {self._hid} {int(slave)} {int(master)} {n}"
+        if n:
+            line += " " + body
+        self._ok(line)
+
+    def gantry(self, axis_a, axis_b, max_correction):
+        """龙门纠偏。max_correction 小于 0 时脱开。"""
+        self._need()
+        self._cart_stale = True
+        self._expect_end = None
+        self._ok(
+            f"GANTRY {self._hid} {int(axis_a)} {int(axis_b)} {_num(max_correction)}"
+        )
+
+    def cycle_stats_reset(self):
+        self._need()
+        self._ok(f"CYCLE_STATS_RESET {self._hid}")
+
+    def cycle_stats(self):
+        """返回周期统计的字典。"""
+        self._need()
+        return json.loads(self._ok(f"CYCLE_STATS {self._hid}"))
+
     def snapshot(self):
         self._need()
         return json.loads(self._ok(f"SNAPSHOT {self._hid}"))
@@ -386,6 +546,18 @@ class Robot:
         """
         return self._cart_from(self.snapshot())
 
+    def cart_pose(self):
+        """当前位姿 [x, y, z, a, b, c]。x y z 毫米，a b c 度。位置规则与 cart_pos() 相同。"""
+        s = self.snapshot()
+        abc = [float(v) for v in (list(s.get("abc") or []) + [0.0, 0.0, 0.0])[:3]]
+        return self._cart_from(s) + abc
+
+    def synced_pose(self):
+        """先把控制器内部位姿同步到当前关节，再读取。作为直线/圆弧起点时必须用这个。"""
+        self._need()
+        self._sync_cart()
+        return self.cart_pose()
+
     @staticmethod
     def _cart_from(s):
         units = s.get("units") or []
@@ -397,7 +569,7 @@ class Robot:
 
     def _sync_cart(self):
         """规避 SDK 缺陷（SDK 未改动）：笛卡尔直线跑过之后，若又做了轴级运动
-        （jog_axis / move_abs / move_rel / move_joints / home），控制器内部位姿过期，
+        （jog_axis / move_abs / move_rel / move_joints / home，以及 gear / cam / gantry / 单轴曲线），控制器内部位姿过期，
         下一条 MOVE_LINE 会被判"跟随误差超限"而无提示进入故障。
         已使能时重发 ENABLE 会让它重新同步，且不改变使能状态（Mock 上验证过；
         真机请在安全条件下确认）。SDK 修复后可删除。设环境变量 ETCAPP_NO_RESYNC=1 可关闭。
@@ -414,36 +586,59 @@ class Robot:
         self._ok(f"ENABLE {self._hid}")
         self._settle_enabled()  # 重同步后必须等稳定再发直线，否则这条直线会被吞
 
-    def line_to(self, end_xyz, vmax=50.0, amax=200.0):
-        """从当前位置直线走到 end_xyz（[x, y, z] mm）。起点自动取当前位置，没有起点跳变。"""
-        self._need()
-        self._sync_cart()
-        e = [float(v) for v in end_xyz][:3]
-        self.move_line(self.cart_pos() + [0.0, 0.0, 0.0], e + [0.0, 0.0, 0.0], vmax, amax)
+    def _pose_from(self, vals, base):
+        """3 个数表示只改位置、姿态沿用 base；6 个数是完整位姿。"""
+        vals = [float(v) for v in vals]
+        base = list(base)
+        if len(base) == 3:
+            base = base + [0.0, 0.0, 0.0]
+        if len(vals) == 3:
+            return vals + base[3:6]
+        if len(vals) != 6:
+            raise EcsError("ERR -1 INVALID pose_need_3_or_6")
+        return vals
 
-    def line_by(self, delta_xyz, vmax=50.0, amax=200.0):
-        """从当前位置沿增量 [dx, dy, dz]（mm）走直线。"""
+    def line_to(self, end, vmax=50.0, amax=200.0):
+        """从当前位姿直线走到 end。end 可以是 [x, y, z]（姿态保持）或 [x, y, z, a, b, c]。"""
         self._need()
         self._sync_cart()
-        s = self.cart_pos()
-        d = [float(v) for v in delta_xyz][:3]
-        self.move_line(s + [0.0, 0.0, 0.0], [s[i] + d[i] for i in range(3)] + [0.0, 0.0, 0.0], vmax, amax)
+        s = self.cart_pose()
+        self.move_line(s, self._pose_from(end, s), vmax, amax)
+
+    def line_by(self, delta, vmax=50.0, amax=200.0):
+        """从当前位姿沿增量走直线。delta 为 [dx, dy, dz] 或再加 [da, db, dc]（度）。"""
+        self._need()
+        self._sync_cart()
+        s = self.cart_pose()
+        d = [float(v) for v in delta]
+        if len(d) == 3:
+            d = d + [0.0, 0.0, 0.0]
+        if len(d) != 6:
+            raise EcsError("ERR -1 INVALID line_by_need_3_or_6")
+        self.move_line(s, [s[i] + d[i] for i in range(6)], vmax, amax)
 
     def path_begin(self, blend_mm=2.0):
         """开始连续轨迹：后面的 path_line 先排队，path_run() 时才开始走，拐角按 blend_mm 平滑。"""
         self._need()
         self._sync_cart()
-        self._path_pos = self.cart_pos()
+        self._path_pos = self.cart_pose()
         self.set_lookahead(True, blend_mm)
 
-    def path_line(self, end_xyz, vmax=50.0, amax=200.0, relative=False):
-        """连续轨迹里的一段直线：起点自动接上一段的终点。"""
+    def path_line(self, end, vmax=50.0, amax=200.0, relative=False):
+        """连续轨迹里的一段直线：起点自动接上一段的终点。end 为 3 个数时姿态保持，6 个数时带姿态。"""
         if self._path_pos is None:
             raise EcsError("ERR path_line 必须在 path_begin() 之后")
-        e = [float(v) for v in end_xyz][:3]
+        base = list(self._path_pos)
+        if len(base) == 3:
+            base = base + [0.0, 0.0, 0.0]
+        e = [float(v) for v in end]
+        if len(e) == 3:
+            e = e + ([0.0, 0.0, 0.0] if relative else base[3:6])
+        elif len(e) != 6:
+            raise EcsError("ERR -1 INVALID path_line_need_3_or_6")
         if relative:
-            e = [self._path_pos[i] + e[i] for i in range(3)]
-        self.move_line(self._path_pos + [0.0, 0.0, 0.0], e + [0.0, 0.0, 0.0], vmax, amax)
+            e = [base[i] + e[i] for i in range(6)]
+        self.move_line(base, e, vmax, amax)
         self._path_pos = e
 
     def path_run(self, timeout_ms=60000):

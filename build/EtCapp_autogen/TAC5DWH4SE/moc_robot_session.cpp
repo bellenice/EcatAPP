@@ -23,8 +23,8 @@ QT_BEGIN_MOC_NAMESPACE
 QT_WARNING_PUSH
 QT_WARNING_DISABLE_DEPRECATED
 struct qt_meta_stringdata_etcapp__RobotSession_t {
-    QByteArrayData data[84];
-    char stringdata0[800];
+    QByteArrayData data[122];
+    char stringdata0[1081];
 };
 #define QT_MOC_LITERAL(idx, ofs, len) \
     Q_STATIC_BYTE_ARRAY_DATA_HEADER_INITIALIZER_WITH_OFFSET(len, \
@@ -104,19 +104,57 @@ QT_MOC_LITERAL(67, 606, 4), // "lead"
 QT_MOC_LITERAL(68, 611, 12), // "setLookahead"
 QT_MOC_LITERAL(69, 624, 7), // "blendMm"
 QT_MOC_LITERAL(70, 632, 7), // "pathEnd"
-QT_MOC_LITERAL(71, 640, 13), // "fetchSnapshot"
-QT_MOC_LITERAL(72, 654, 13), // "refreshLimits"
-QT_MOC_LITERAL(73, 668, 17), // "setPollingEnabled"
-QT_MOC_LITERAL(74, 686, 2), // "on"
-QT_MOC_LITERAL(75, 689, 17), // "setPollIntervalMs"
-QT_MOC_LITERAL(76, 707, 2), // "ms"
-QT_MOC_LITERAL(77, 710, 10), // "beginRelay"
-QT_MOC_LITERAL(78, 721, 8), // "endRelay"
-QT_MOC_LITERAL(79, 730, 13), // "relayExchange"
-QT_MOC_LITERAL(80, 744, 13), // "CommandResult"
-QT_MOC_LITERAL(81, 758, 18), // "flushPendingInject"
-QT_MOC_LITERAL(82, 777, 10), // "postInject"
-QT_MOC_LITERAL(83, 788, 11) // "relayActive"
+QT_MOC_LITERAL(71, 640, 4), // "hold"
+QT_MOC_LITERAL(72, 645, 8), // "moveArcR"
+QT_MOC_LITERAL(73, 654, 6), // "radius"
+QT_MOC_LITERAL(74, 661, 9), // "clockwise"
+QT_MOC_LITERAL(75, 671, 10), // "moveArcVia"
+QT_MOC_LITERAL(76, 682, 3), // "via"
+QT_MOC_LITERAL(77, 686, 13), // "moveArcCenter"
+QT_MOC_LITERAL(78, 700, 2), // "cx"
+QT_MOC_LITERAL(79, 703, 2), // "cy"
+QT_MOC_LITERAL(80, 706, 2), // "cz"
+QT_MOC_LITERAL(81, 709, 9), // "moveHelix"
+QT_MOC_LITERAL(82, 719, 2), // "ax"
+QT_MOC_LITERAL(83, 722, 2), // "ay"
+QT_MOC_LITERAL(84, 725, 2), // "az"
+QT_MOC_LITERAL(85, 728, 5), // "turns"
+QT_MOC_LITERAL(86, 734, 8), // "movePoly"
+QT_MOC_LITERAL(87, 743, 5), // "order"
+QT_MOC_LITERAL(88, 749, 10), // "moveSpline"
+QT_MOC_LITERAL(89, 760, 5), // "poses"
+QT_MOC_LITERAL(90, 766, 5), // "moveT"
+QT_MOC_LITERAL(91, 772, 8), // "position"
+QT_MOC_LITERAL(92, 781, 14), // "moveSplineAxis"
+QT_MOC_LITERAL(93, 796, 6), // "points"
+QT_MOC_LITERAL(94, 803, 7), // "movePvt"
+QT_MOC_LITERAL(95, 811, 10), // "posVelTime"
+QT_MOC_LITERAL(96, 822, 4), // "gear"
+QT_MOC_LITERAL(97, 827, 5), // "slave"
+QT_MOC_LITERAL(98, 833, 6), // "master"
+QT_MOC_LITERAL(99, 840, 5), // "ratio"
+QT_MOC_LITERAL(100, 846, 3), // "cam"
+QT_MOC_LITERAL(101, 850, 5), // "table"
+QT_MOC_LITERAL(102, 856, 6), // "gantry"
+QT_MOC_LITERAL(103, 863, 5), // "axisA"
+QT_MOC_LITERAL(104, 869, 5), // "axisB"
+QT_MOC_LITERAL(105, 875, 13), // "maxCorrection"
+QT_MOC_LITERAL(106, 889, 15), // "cycleStatsReset"
+QT_MOC_LITERAL(107, 905, 10), // "cycleStats"
+QT_MOC_LITERAL(108, 916, 4), // "json"
+QT_MOC_LITERAL(109, 921, 13), // "fetchSnapshot"
+QT_MOC_LITERAL(110, 935, 13), // "refreshLimits"
+QT_MOC_LITERAL(111, 949, 17), // "setPollingEnabled"
+QT_MOC_LITERAL(112, 967, 2), // "on"
+QT_MOC_LITERAL(113, 970, 17), // "setPollIntervalMs"
+QT_MOC_LITERAL(114, 988, 2), // "ms"
+QT_MOC_LITERAL(115, 991, 10), // "beginRelay"
+QT_MOC_LITERAL(116, 1002, 8), // "endRelay"
+QT_MOC_LITERAL(117, 1011, 13), // "relayExchange"
+QT_MOC_LITERAL(118, 1025, 13), // "CommandResult"
+QT_MOC_LITERAL(119, 1039, 18), // "flushPendingInject"
+QT_MOC_LITERAL(120, 1058, 10), // "postInject"
+QT_MOC_LITERAL(121, 1069, 11) // "relayActive"
 
     },
     "etcapp::RobotSession\0phaseChanged\0\0"
@@ -137,6 +175,14 @@ QT_MOC_LITERAL(83, 788, 11) // "relayActive"
     "waitIdle\0timeoutMs\0tol\0setAxisLimits\0"
     "getAxisLimits\0double&\0axisInfo\0QString&\0"
     "unit\0lead\0setLookahead\0blendMm\0pathEnd\0"
+    "hold\0moveArcR\0radius\0clockwise\0"
+    "moveArcVia\0via\0moveArcCenter\0cx\0cy\0"
+    "cz\0moveHelix\0ax\0ay\0az\0turns\0movePoly\0"
+    "order\0moveSpline\0poses\0moveT\0position\0"
+    "moveSplineAxis\0points\0movePvt\0posVelTime\0"
+    "gear\0slave\0master\0ratio\0cam\0table\0"
+    "gantry\0axisA\0axisB\0maxCorrection\0"
+    "cycleStatsReset\0cycleStats\0json\0"
     "fetchSnapshot\0refreshLimits\0"
     "setPollingEnabled\0on\0setPollIntervalMs\0"
     "ms\0beginRelay\0endRelay\0relayExchange\0"
@@ -151,7 +197,7 @@ static const uint qt_meta_data_etcapp__RobotSession[] = {
        8,       // revision
        0,       // classname
        0,    0, // classinfo
-      48,   14, // methods
+      63,   14, // methods
        0,    0, // properties
        0,    0, // enums/sets
        0,    0, // constructors
@@ -159,56 +205,71 @@ static const uint qt_meta_data_etcapp__RobotSession[] = {
        6,       // signalCount
 
  // signals: name, argc, parameters, tag, flags
-       1,    1,  254,    2, 0x06 /* Public */,
-       5,    1,  257,    2, 0x06 /* Public */,
-       7,    1,  260,    2, 0x06 /* Public */,
-      10,    1,  263,    2, 0x06 /* Public */,
-      12,    3,  266,    2, 0x06 /* Public */,
-      17,    1,  273,    2, 0x06 /* Public */,
+       1,    1,  329,    2, 0x06 /* Public */,
+       5,    1,  332,    2, 0x06 /* Public */,
+       7,    1,  335,    2, 0x06 /* Public */,
+      10,    1,  338,    2, 0x06 /* Public */,
+      12,    3,  341,    2, 0x06 /* Public */,
+      17,    1,  348,    2, 0x06 /* Public */,
 
  // slots: name, argc, parameters, tag, flags
-      19,    2,  276,    2, 0x0a /* Public */,
-      22,    3,  281,    2, 0x0a /* Public */,
-      22,    2,  288,    2, 0x2a /* Public | MethodCloned */,
-      22,    1,  293,    2, 0x2a /* Public | MethodCloned */,
-      27,    0,  296,    2, 0x0a /* Public */,
-      28,    0,  297,    2, 0x0a /* Public */,
-      29,    0,  298,    2, 0x0a /* Public */,
-      30,    0,  299,    2, 0x0a /* Public */,
-      31,    0,  300,    2, 0x0a /* Public */,
-      32,    0,  301,    2, 0x0a /* Public */,
-      33,    0,  302,    2, 0x0a /* Public */,
-      34,    0,  303,    2, 0x0a /* Public */,
-      35,    0,  304,    2, 0x0a /* Public */,
-      36,    0,  305,    2, 0x0a /* Public */,
-      37,    0,  306,    2, 0x0a /* Public */,
-      38,    2,  307,    2, 0x0a /* Public */,
-      41,    2,  312,    2, 0x0a /* Public */,
-      43,    2,  317,    2, 0x0a /* Public */,
-      45,    6,  322,    2, 0x0a /* Public */,
-      45,    5,  335,    2, 0x2a /* Public | MethodCloned */,
-      45,    4,  346,    2, 0x2a /* Public | MethodCloned */,
-      45,    3,  355,    2, 0x2a /* Public | MethodCloned */,
-      52,    1,  362,    2, 0x0a /* Public */,
-      54,    4,  365,    2, 0x0a /* Public */,
-      57,    4,  374,    2, 0x0a /* Public */,
-      58,    2,  383,    2, 0x0a /* Public */,
-      58,    1,  388,    2, 0x2a /* Public | MethodCloned */,
-      61,    4,  391,    2, 0x0a /* Public */,
-      62,    4,  400,    2, 0x0a /* Public */,
-      64,    3,  409,    2, 0x0a /* Public */,
-      68,    2,  416,    2, 0x0a /* Public */,
-      70,    0,  421,    2, 0x0a /* Public */,
-      71,    0,  422,    2, 0x0a /* Public */,
-      72,    0,  423,    2, 0x0a /* Public */,
-      73,    1,  424,    2, 0x0a /* Public */,
-      75,    1,  427,    2, 0x0a /* Public */,
-      77,    0,  430,    2, 0x0a /* Public */,
-      78,    0,  431,    2, 0x0a /* Public */,
-      79,    2,  432,    2, 0x0a /* Public */,
-      81,    0,  437,    2, 0x0a /* Public */,
-      82,    1,  438,    2, 0x0a /* Public */,
-      83,    0,  441,    2, 0x0a /* Public */,
+      19,    2,  351,    2, 0x0a /* Public */,
+      22,    3,  356,    2, 0x0a /* Public */,
+      22,    2,  363,    2, 0x2a /* Public | MethodCloned */,
+      22,    1,  368,    2, 0x2a /* Public | MethodCloned */,
+      27,    0,  371,    2, 0x0a /* Public */,
+      28,    0,  372,    2, 0x0a /* Public */,
+      29,    0,  373,    2, 0x0a /* Public */,
+      30,    0,  374,    2, 0x0a /* Public */,
+      31,    0,  375,    2, 0x0a /* Public */,
+      32,    0,  376,    2, 0x0a /* Public */,
+      33,    0,  377,    2, 0x0a /* Public */,
+      34,    0,  378,    2, 0x0a /* Public */,
+      35,    0,  379,    2, 0x0a /* Public */,
+      36,    0,  380,    2, 0x0a /* Public */,
+      37,    0,  381,    2, 0x0a /* Public */,
+      38,    2,  382,    2, 0x0a /* Public */,
+      41,    2,  387,    2, 0x0a /* Public */,
+      43,    2,  392,    2, 0x0a /* Public */,
+      45,    6,  397,    2, 0x0a /* Public */,
+      45,    5,  410,    2, 0x2a /* Public | MethodCloned */,
+      45,    4,  421,    2, 0x2a /* Public | MethodCloned */,
+      45,    3,  430,    2, 0x2a /* Public | MethodCloned */,
+      52,    1,  437,    2, 0x0a /* Public */,
+      54,    4,  440,    2, 0x0a /* Public */,
+      57,    4,  449,    2, 0x0a /* Public */,
+      58,    2,  458,    2, 0x0a /* Public */,
+      58,    1,  463,    2, 0x2a /* Public | MethodCloned */,
+      61,    4,  466,    2, 0x0a /* Public */,
+      62,    4,  475,    2, 0x0a /* Public */,
+      64,    3,  484,    2, 0x0a /* Public */,
+      68,    2,  491,    2, 0x0a /* Public */,
+      70,    0,  496,    2, 0x0a /* Public */,
+      71,    0,  497,    2, 0x0a /* Public */,
+      72,    6,  498,    2, 0x0a /* Public */,
+      75,    5,  511,    2, 0x0a /* Public */,
+      77,    8,  522,    2, 0x0a /* Public */,
+      81,   12,  539,    2, 0x0a /* Public */,
+      86,    5,  564,    2, 0x0a /* Public */,
+      88,    3,  575,    2, 0x0a /* Public */,
+      90,    2,  582,    2, 0x0a /* Public */,
+      92,    2,  587,    2, 0x0a /* Public */,
+      94,    2,  592,    2, 0x0a /* Public */,
+      96,    3,  597,    2, 0x0a /* Public */,
+     100,    3,  604,    2, 0x0a /* Public */,
+     102,    3,  611,    2, 0x0a /* Public */,
+     106,    0,  618,    2, 0x0a /* Public */,
+     107,    1,  619,    2, 0x0a /* Public */,
+     109,    0,  622,    2, 0x0a /* Public */,
+     110,    0,  623,    2, 0x0a /* Public */,
+     111,    1,  624,    2, 0x0a /* Public */,
+     113,    1,  627,    2, 0x0a /* Public */,
+     115,    0,  630,    2, 0x0a /* Public */,
+     116,    0,  631,    2, 0x0a /* Public */,
+     117,    2,  632,    2, 0x0a /* Public */,
+     119,    0,  637,    2, 0x0a /* Public */,
+     120,    1,  638,    2, 0x0a /* Public */,
+     121,    0,  641,    2, 0x0a /* Public */,
 
  // signals: parameters
     QMetaType::Void, 0x80000000 | 3,    4,
@@ -252,12 +313,27 @@ static const uint qt_meta_data_etcapp__RobotSession[] = {
     QMetaType::Bool, QMetaType::Bool, QMetaType::Double,   30,   69,
     QMetaType::Bool,
     QMetaType::Bool,
-    QMetaType::Void,
-    QMetaType::Void, QMetaType::Bool,   74,
-    QMetaType::Void, QMetaType::Int,   76,
+    QMetaType::Bool, 0x80000000 | 13, 0x80000000 | 13, QMetaType::Double, QMetaType::Bool, QMetaType::Double, QMetaType::Double,   55,   56,   73,   74,   14,   15,
+    QMetaType::Bool, 0x80000000 | 13, 0x80000000 | 13, 0x80000000 | 13, QMetaType::Double, QMetaType::Double,   55,   76,   56,   14,   15,
+    QMetaType::Bool, 0x80000000 | 13, 0x80000000 | 13, QMetaType::Double, QMetaType::Double, QMetaType::Double, QMetaType::Bool, QMetaType::Double, QMetaType::Double,   55,   56,   78,   79,   80,   74,   14,   15,
+    QMetaType::Bool, 0x80000000 | 13, QMetaType::Double, QMetaType::Double, QMetaType::Double, QMetaType::Double, QMetaType::Double, QMetaType::Double, QMetaType::Double, QMetaType::Double, QMetaType::Double, QMetaType::Double, QMetaType::Double,   55,   78,   79,   80,   82,   83,   84,   73,   67,   85,   14,   15,
+    QMetaType::Bool, 0x80000000 | 13, 0x80000000 | 13, QMetaType::Int, QMetaType::Double, QMetaType::Double,   55,   56,   87,   14,   15,
+    QMetaType::Bool, 0x80000000 | 13, QMetaType::Double, QMetaType::Double,   89,   14,   15,
+    QMetaType::Bool, QMetaType::Int, QMetaType::Double,   39,   91,
+    QMetaType::Bool, QMetaType::Int, 0x80000000 | 13,   39,   93,
+    QMetaType::Bool, QMetaType::Int, 0x80000000 | 13,   39,   95,
+    QMetaType::Bool, QMetaType::Int, QMetaType::Int, QMetaType::Double,   97,   98,   99,
+    QMetaType::Bool, QMetaType::Int, QMetaType::Int, 0x80000000 | 13,   97,   98,  101,
+    QMetaType::Bool, QMetaType::Int, QMetaType::Int, QMetaType::Double,  103,  104,  105,
+    QMetaType::Bool,
+    QMetaType::Bool, 0x80000000 | 65,  108,
     QMetaType::Bool,
     QMetaType::Void,
-    0x80000000 | 80, QMetaType::QString, QMetaType::Int,    6,   59,
+    QMetaType::Void, QMetaType::Bool,  112,
+    QMetaType::Void, QMetaType::Int,  114,
+    QMetaType::Bool,
+    QMetaType::Void,
+    0x80000000 | 118, QMetaType::QString, QMetaType::Int,    6,   59,
     QMetaType::Void,
     QMetaType::Void, QMetaType::QString,    6,
     QMetaType::Bool,
@@ -340,19 +416,49 @@ void etcapp::RobotSession::qt_static_metacall(QObject *_o, QMetaObject::Call _c,
             if (_a[0]) *reinterpret_cast< bool*>(_a[0]) = std::move(_r); }  break;
         case 37: { bool _r = _t->pathEnd();
             if (_a[0]) *reinterpret_cast< bool*>(_a[0]) = std::move(_r); }  break;
-        case 38: { bool _r = _t->fetchSnapshot();
+        case 38: { bool _r = _t->hold();
             if (_a[0]) *reinterpret_cast< bool*>(_a[0]) = std::move(_r); }  break;
-        case 39: _t->refreshLimits(); break;
-        case 40: _t->setPollingEnabled((*reinterpret_cast< bool(*)>(_a[1]))); break;
-        case 41: _t->setPollIntervalMs((*reinterpret_cast< int(*)>(_a[1]))); break;
-        case 42: { bool _r = _t->beginRelay();
+        case 39: { bool _r = _t->moveArcR((*reinterpret_cast< const QVector<double>(*)>(_a[1])),(*reinterpret_cast< const QVector<double>(*)>(_a[2])),(*reinterpret_cast< double(*)>(_a[3])),(*reinterpret_cast< bool(*)>(_a[4])),(*reinterpret_cast< double(*)>(_a[5])),(*reinterpret_cast< double(*)>(_a[6])));
             if (_a[0]) *reinterpret_cast< bool*>(_a[0]) = std::move(_r); }  break;
-        case 43: _t->endRelay(); break;
-        case 44: { CommandResult _r = _t->relayExchange((*reinterpret_cast< const QString(*)>(_a[1])),(*reinterpret_cast< int(*)>(_a[2])));
+        case 40: { bool _r = _t->moveArcVia((*reinterpret_cast< const QVector<double>(*)>(_a[1])),(*reinterpret_cast< const QVector<double>(*)>(_a[2])),(*reinterpret_cast< const QVector<double>(*)>(_a[3])),(*reinterpret_cast< double(*)>(_a[4])),(*reinterpret_cast< double(*)>(_a[5])));
+            if (_a[0]) *reinterpret_cast< bool*>(_a[0]) = std::move(_r); }  break;
+        case 41: { bool _r = _t->moveArcCenter((*reinterpret_cast< const QVector<double>(*)>(_a[1])),(*reinterpret_cast< const QVector<double>(*)>(_a[2])),(*reinterpret_cast< double(*)>(_a[3])),(*reinterpret_cast< double(*)>(_a[4])),(*reinterpret_cast< double(*)>(_a[5])),(*reinterpret_cast< bool(*)>(_a[6])),(*reinterpret_cast< double(*)>(_a[7])),(*reinterpret_cast< double(*)>(_a[8])));
+            if (_a[0]) *reinterpret_cast< bool*>(_a[0]) = std::move(_r); }  break;
+        case 42: { bool _r = _t->moveHelix((*reinterpret_cast< const QVector<double>(*)>(_a[1])),(*reinterpret_cast< double(*)>(_a[2])),(*reinterpret_cast< double(*)>(_a[3])),(*reinterpret_cast< double(*)>(_a[4])),(*reinterpret_cast< double(*)>(_a[5])),(*reinterpret_cast< double(*)>(_a[6])),(*reinterpret_cast< double(*)>(_a[7])),(*reinterpret_cast< double(*)>(_a[8])),(*reinterpret_cast< double(*)>(_a[9])),(*reinterpret_cast< double(*)>(_a[10])),(*reinterpret_cast< double(*)>(_a[11])),(*reinterpret_cast< double(*)>(_a[12])));
+            if (_a[0]) *reinterpret_cast< bool*>(_a[0]) = std::move(_r); }  break;
+        case 43: { bool _r = _t->movePoly((*reinterpret_cast< const QVector<double>(*)>(_a[1])),(*reinterpret_cast< const QVector<double>(*)>(_a[2])),(*reinterpret_cast< int(*)>(_a[3])),(*reinterpret_cast< double(*)>(_a[4])),(*reinterpret_cast< double(*)>(_a[5])));
+            if (_a[0]) *reinterpret_cast< bool*>(_a[0]) = std::move(_r); }  break;
+        case 44: { bool _r = _t->moveSpline((*reinterpret_cast< const QVector<double>(*)>(_a[1])),(*reinterpret_cast< double(*)>(_a[2])),(*reinterpret_cast< double(*)>(_a[3])));
+            if (_a[0]) *reinterpret_cast< bool*>(_a[0]) = std::move(_r); }  break;
+        case 45: { bool _r = _t->moveT((*reinterpret_cast< int(*)>(_a[1])),(*reinterpret_cast< double(*)>(_a[2])));
+            if (_a[0]) *reinterpret_cast< bool*>(_a[0]) = std::move(_r); }  break;
+        case 46: { bool _r = _t->moveSplineAxis((*reinterpret_cast< int(*)>(_a[1])),(*reinterpret_cast< const QVector<double>(*)>(_a[2])));
+            if (_a[0]) *reinterpret_cast< bool*>(_a[0]) = std::move(_r); }  break;
+        case 47: { bool _r = _t->movePvt((*reinterpret_cast< int(*)>(_a[1])),(*reinterpret_cast< const QVector<double>(*)>(_a[2])));
+            if (_a[0]) *reinterpret_cast< bool*>(_a[0]) = std::move(_r); }  break;
+        case 48: { bool _r = _t->gear((*reinterpret_cast< int(*)>(_a[1])),(*reinterpret_cast< int(*)>(_a[2])),(*reinterpret_cast< double(*)>(_a[3])));
+            if (_a[0]) *reinterpret_cast< bool*>(_a[0]) = std::move(_r); }  break;
+        case 49: { bool _r = _t->cam((*reinterpret_cast< int(*)>(_a[1])),(*reinterpret_cast< int(*)>(_a[2])),(*reinterpret_cast< const QVector<double>(*)>(_a[3])));
+            if (_a[0]) *reinterpret_cast< bool*>(_a[0]) = std::move(_r); }  break;
+        case 50: { bool _r = _t->gantry((*reinterpret_cast< int(*)>(_a[1])),(*reinterpret_cast< int(*)>(_a[2])),(*reinterpret_cast< double(*)>(_a[3])));
+            if (_a[0]) *reinterpret_cast< bool*>(_a[0]) = std::move(_r); }  break;
+        case 51: { bool _r = _t->cycleStatsReset();
+            if (_a[0]) *reinterpret_cast< bool*>(_a[0]) = std::move(_r); }  break;
+        case 52: { bool _r = _t->cycleStats((*reinterpret_cast< QString(*)>(_a[1])));
+            if (_a[0]) *reinterpret_cast< bool*>(_a[0]) = std::move(_r); }  break;
+        case 53: { bool _r = _t->fetchSnapshot();
+            if (_a[0]) *reinterpret_cast< bool*>(_a[0]) = std::move(_r); }  break;
+        case 54: _t->refreshLimits(); break;
+        case 55: _t->setPollingEnabled((*reinterpret_cast< bool(*)>(_a[1]))); break;
+        case 56: _t->setPollIntervalMs((*reinterpret_cast< int(*)>(_a[1]))); break;
+        case 57: { bool _r = _t->beginRelay();
+            if (_a[0]) *reinterpret_cast< bool*>(_a[0]) = std::move(_r); }  break;
+        case 58: _t->endRelay(); break;
+        case 59: { CommandResult _r = _t->relayExchange((*reinterpret_cast< const QString(*)>(_a[1])),(*reinterpret_cast< int(*)>(_a[2])));
             if (_a[0]) *reinterpret_cast< CommandResult*>(_a[0]) = std::move(_r); }  break;
-        case 45: _t->flushPendingInject(); break;
-        case 46: _t->postInject((*reinterpret_cast< const QString(*)>(_a[1]))); break;
-        case 47: { bool _r = _t->relayActive();
+        case 60: _t->flushPendingInject(); break;
+        case 61: _t->postInject((*reinterpret_cast< const QString(*)>(_a[1]))); break;
+        case 62: { bool _r = _t->relayActive();
             if (_a[0]) *reinterpret_cast< bool*>(_a[0]) = std::move(_r); }  break;
         default: ;
         }
@@ -402,6 +508,74 @@ void etcapp::RobotSession::qt_static_metacall(QObject *_o, QMetaObject::Call _c,
             default: *reinterpret_cast<int*>(_a[0]) = -1; break;
             case 1:
             case 0:
+                *reinterpret_cast<int*>(_a[0]) = qRegisterMetaType< QVector<double> >(); break;
+            }
+            break;
+        case 39:
+            switch (*reinterpret_cast<int*>(_a[1])) {
+            default: *reinterpret_cast<int*>(_a[0]) = -1; break;
+            case 1:
+            case 0:
+                *reinterpret_cast<int*>(_a[0]) = qRegisterMetaType< QVector<double> >(); break;
+            }
+            break;
+        case 40:
+            switch (*reinterpret_cast<int*>(_a[1])) {
+            default: *reinterpret_cast<int*>(_a[0]) = -1; break;
+            case 2:
+            case 1:
+            case 0:
+                *reinterpret_cast<int*>(_a[0]) = qRegisterMetaType< QVector<double> >(); break;
+            }
+            break;
+        case 41:
+            switch (*reinterpret_cast<int*>(_a[1])) {
+            default: *reinterpret_cast<int*>(_a[0]) = -1; break;
+            case 1:
+            case 0:
+                *reinterpret_cast<int*>(_a[0]) = qRegisterMetaType< QVector<double> >(); break;
+            }
+            break;
+        case 42:
+            switch (*reinterpret_cast<int*>(_a[1])) {
+            default: *reinterpret_cast<int*>(_a[0]) = -1; break;
+            case 0:
+                *reinterpret_cast<int*>(_a[0]) = qRegisterMetaType< QVector<double> >(); break;
+            }
+            break;
+        case 43:
+            switch (*reinterpret_cast<int*>(_a[1])) {
+            default: *reinterpret_cast<int*>(_a[0]) = -1; break;
+            case 1:
+            case 0:
+                *reinterpret_cast<int*>(_a[0]) = qRegisterMetaType< QVector<double> >(); break;
+            }
+            break;
+        case 44:
+            switch (*reinterpret_cast<int*>(_a[1])) {
+            default: *reinterpret_cast<int*>(_a[0]) = -1; break;
+            case 0:
+                *reinterpret_cast<int*>(_a[0]) = qRegisterMetaType< QVector<double> >(); break;
+            }
+            break;
+        case 46:
+            switch (*reinterpret_cast<int*>(_a[1])) {
+            default: *reinterpret_cast<int*>(_a[0]) = -1; break;
+            case 1:
+                *reinterpret_cast<int*>(_a[0]) = qRegisterMetaType< QVector<double> >(); break;
+            }
+            break;
+        case 47:
+            switch (*reinterpret_cast<int*>(_a[1])) {
+            default: *reinterpret_cast<int*>(_a[0]) = -1; break;
+            case 1:
+                *reinterpret_cast<int*>(_a[0]) = qRegisterMetaType< QVector<double> >(); break;
+            }
+            break;
+        case 49:
+            switch (*reinterpret_cast<int*>(_a[1])) {
+            default: *reinterpret_cast<int*>(_a[0]) = -1; break;
+            case 2:
                 *reinterpret_cast<int*>(_a[0]) = qRegisterMetaType< QVector<double> >(); break;
             }
             break;
@@ -482,13 +656,13 @@ int etcapp::RobotSession::qt_metacall(QMetaObject::Call _c, int _id, void **_a)
     if (_id < 0)
         return _id;
     if (_c == QMetaObject::InvokeMetaMethod) {
-        if (_id < 48)
+        if (_id < 63)
             qt_static_metacall(this, _c, _id, _a);
-        _id -= 48;
+        _id -= 63;
     } else if (_c == QMetaObject::RegisterMethodArgumentMetaType) {
-        if (_id < 48)
+        if (_id < 63)
             qt_static_metacall(this, _c, _id, _a);
-        _id -= 48;
+        _id -= 63;
     }
     return _id;
 }

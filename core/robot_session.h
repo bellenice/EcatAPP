@@ -125,6 +125,34 @@ public Q_SLOTS:
     bool axisInfo(int axis, QString &unit, double &lead);
     bool setLookahead(bool enable, double blendMm);
     bool pathEnd();
+    /** 减速停下当前轨迹，周期和使能保持。 */
+    bool hold();
+    bool moveArcR(const QVector<double> &start, const QVector<double> &end,
+                  double radius, bool clockwise, double vmax, double amax);
+    bool moveArcVia(const QVector<double> &start, const QVector<double> &via,
+                    const QVector<double> &end, double vmax, double amax);
+    bool moveArcCenter(const QVector<double> &start, const QVector<double> &end,
+                       double cx, double cy, double cz, bool clockwise,
+                       double vmax, double amax);
+    bool moveHelix(const QVector<double> &start, double cx, double cy, double cz,
+                   double ax, double ay, double az, double radius, double lead,
+                   double turns, double vmax, double amax);
+    bool movePoly(const QVector<double> &start, const QVector<double> &end,
+                  int order, double vmax, double amax);
+    /** poses 按每 6 个数一个位姿排，至少 2 个位姿。 */
+    bool moveSpline(const QVector<double> &poses, double vmax, double amax);
+    bool moveT(int axis, double position);
+    bool moveSplineAxis(int axis, const QVector<double> &points);
+    /** 按位置、速度、时间重复，至少 2 点。 */
+    bool movePvt(int axis, const QVector<double> &posVelTime);
+    /** ratio 为 0 时脱开从轴。 */
+    bool gear(int slave, int master, double ratio);
+    /** 每点 3 个数：主轴位置、从轴位置、从轴速度。空表脱开。 */
+    bool cam(int slave, int master, const QVector<double> &table);
+    /** maxCorrection 小于 0 时脱开。 */
+    bool gantry(int axisA, int axisB, double maxCorrection);
+    bool cycleStatsReset();
+    bool cycleStats(QString &json);
     bool fetchSnapshot();
     /** 读完全部轴限幅后发 limitsUpdated，不占用界面线程。 */
     void refreshLimits();

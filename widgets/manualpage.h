@@ -160,10 +160,10 @@ private:
     // 直线插补
     QRadioButton *m_startCurrent = nullptr;
     QRadioButton *m_startManual = nullptr;
-    QDoubleSpinBox *m_start[3] = {nullptr, nullptr, nullptr};
+    QDoubleSpinBox *m_start[6] = {};
     QRadioButton *m_endAbs = nullptr;
     QRadioButton *m_endRel = nullptr;
-    QDoubleSpinBox *m_end[3] = {nullptr, nullptr, nullptr};
+    QDoubleSpinBox *m_end[6] = {};
     QPushButton *m_btnEndFromCur = nullptr;
     QDoubleSpinBox *m_lvmax = nullptr;
     QDoubleSpinBox *m_lamax = nullptr;
@@ -176,7 +176,7 @@ private:
     int m_queued = 0;
     // 轴级运动（点动/定位）之后，笛卡尔控制器内部位姿过期；下一条直线前需重同步
     bool m_cartStale = true;
-    double m_queueEnd[3] = {0, 0, 0};
+    double m_queueEnd[6] = {};
 
     // 运动参数
     QGridLayout *m_limitGrid = nullptr;

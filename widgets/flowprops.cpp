@@ -417,7 +417,7 @@ void FlowProps::refreshPreview()
 
 // ------------------------------------------------------------------ 示教
 
-bool FlowProps::readSnapshot(QVector<double> *joints, double cart[3], QVector<QString> *units) const
+bool FlowProps::readSnapshot(QVector<double> *joints, double cart[3], QVector<QString> *units, double abc[3]) const
 {
     if (!m_session || !m_session->hasMachine())
         return false;
@@ -426,7 +426,13 @@ bool FlowProps::readSnapshot(QVector<double> *joints, double cart[3], QVector<QS
         *joints = s.target.size() >= s.joints.size() ? s.target : s.joints;
     if (units)
         *units = QVector<QString>(s.units.begin(), s.units.end());
-    s.cartesianPose(cart);
+    if (cart)
+        s.cartesianPose(cart);
+    if (abc) {
+        abc[0] = s.abc[0];
+        abc[1] = s.abc[1];
+        abc[2] = s.abc[2];
+    }
     return true;
 }
 
@@ -435,8 +441,11 @@ void FlowProps::addTeach()
     if (!m_node)
         return;
     const QString k = m_node->kind;
+    const bool poseBlock = k == QLatin1String("ArcR") || k == QLatin1String("ArcVia") || k == QLatin1String("ArcCenter") ||
+                           k == QLatin1String("Helix") || k == QLatin1String("Poly");
     if (k != QLatin1String("MoveAbs") && k != QLatin1String("MoveJoints") && k != QLatin1String("Line") &&
-        k != QLatin1String("PathLine") && k != QLatin1String("Limits"))
+        k != QLatin1String("PathLine") && k != QLatin1String("Limits") && k != QLatin1String("MoveT") &&
+        k != QLatin1String("SplineAxis") && k != QLatin1String("Pvt") && k != QLatin1String("CartSpline") && !poseBlock)
         return;
     auto *lay = qobject_cast<QVBoxLayout *>(m_form->layout());
     auto *box = new QWidget;
@@ -464,13 +473,47 @@ void FlowProps::addTeach()
         Q_EMIT status(tr("示教需要先连接机型并启动 RT：到「控制器」页连接，再回来点一次。"));
     };
 
-    if (k == QLatin1String("MoveAbs")) {
-        addBtn(tr("目标位置 ← 该轴当前位置"), [this, notReady] {
+    auto fillPose = [this, notReady](char pre, const char *modeKey, const QString &modeVal) {
+        QVector<double> j;
+        double c[3];
+        double abc[3];
+        if (!readSnapshot(&j, c, nullptr, abc))
+            return notReady();
+        if (modeKey)
+            m_node->set(QLatin1String(modeKey), modeVal);
+        const char suf[] = "xyzabc";
+        const double vals[6] = {c[0], c[1], c[2], abc[0], abc[1], abc[2]};
+        for (int i = 0; i < 6; ++i) {
+            const char key[3] = {pre, suf[i], 0};
+            m_node->set(QLatin1String(key), fmtNum(vals[i], i < 3 ? 3 : 2));
+        }
+    };
+
+    if (k == QLatin1String("MoveAbs") || k == QLatin1String("MoveT") || k == QLatin1String("SplineAxis") ||
+        k == QLatin1String("Pvt")) {
+        const QString teachText = (k == QLatin1String("MoveAbs") || k == QLatin1String("MoveT"))
+                                      ? tr("目标位置 ← 该轴当前位置")
+                                      : (k == QLatin1String("Pvt") ? tr("追加当前轴位置（速度和时间填 0）")
+                                                                   : tr("追加当前轴位置"));
+        addBtn(teachText, [this, notReady, k] {
             QVector<double> j; double c[3]; QVector<QString> u;
             if (!readSnapshot(&j, c, &u)) return notReady();
             const int ax = m_node->get(QStringLiteral("axis")).toInt();
-            if (ax >= 0 && ax < j.size())
-                m_node->set(QStringLiteral("pos"), fmtNum(j[ax], ax < u.size() && u[ax] == QLatin1String("rad") ? 4 : 3));
+            if (ax < 0 || ax >= j.size())
+                return;
+            const QString num = fmtNum(j[ax], ax < u.size() && u[ax] == QLatin1String("rad") ? 4 : 3);
+            if (k == QLatin1String("MoveAbs") || k == QLatin1String("MoveT"))
+                m_node->set(QStringLiteral("pos"), num);
+            else {
+                QString cur = m_node->get(QStringLiteral("points"));
+                if (!cur.isEmpty() && !cur.endsWith(QLatin1Char('\n')))
+                    cur += QLatin1Char('\n');
+                if (k == QLatin1String("Pvt"))
+                    cur += num + QStringLiteral(", 0, 0");
+                else
+                    cur += num;
+                m_node->set(QStringLiteral("points"), cur);
+            }
         });
     } else if (k == QLatin1String("MoveJoints")) {
         addBtn(tr("各轴目标 ← 所有轴当前位置"), [this, notReady] {
@@ -482,22 +525,64 @@ void FlowProps::addTeach()
             m_node->set(QStringLiteral("joints"), parts.join(QStringLiteral(", ")));
         });
     } else if (k == QLatin1String("Line") || k == QLatin1String("PathLine")) {
-        addBtn(tr("终点 ← 当前位置"), [this, notReady] {
-            QVector<double> j; double c[3];
-            if (!readSnapshot(&j, c, nullptr)) return notReady();
+        addBtn(tr("终点 ← 当前位姿"), [this, notReady] {
+            double c[3];
+            double abc[3];
+            if (!readSnapshot(nullptr, c, nullptr, abc)) return notReady();
             m_node->set(QStringLiteral("endMode"), QStringLiteral("0"));
             m_node->set(QStringLiteral("ex"), fmtNum(c[0], 3));
             m_node->set(QStringLiteral("ey"), fmtNum(c[1], 3));
             m_node->set(QStringLiteral("ez"), fmtNum(c[2], 3));
+            m_node->set(QStringLiteral("ea"), fmtNum(abc[0], 2));
+            m_node->set(QStringLiteral("eb"), fmtNum(abc[1], 2));
+            m_node->set(QStringLiteral("ec"), fmtNum(abc[2], 2));
         });
-        if (k == QLatin1String("Line") && m_node->get(QStringLiteral("startMode")) == QLatin1String("1"))
-            addBtn(tr("起点 ← 当前位置"), [this, notReady] {
-                QVector<double> j; double c[3];
-                if (!readSnapshot(&j, c, nullptr)) return notReady();
+        if (k == QLatin1String("Line"))
+            addBtn(tr("起点 ← 当前位姿"), [this, notReady] {
+                double c[3];
+                double abc[3];
+                if (!readSnapshot(nullptr, c, nullptr, abc)) return notReady();
+                m_node->set(QStringLiteral("startMode"), QStringLiteral("1"));
                 m_node->set(QStringLiteral("sx"), fmtNum(c[0], 3));
                 m_node->set(QStringLiteral("sy"), fmtNum(c[1], 3));
                 m_node->set(QStringLiteral("sz"), fmtNum(c[2], 3));
+                m_node->set(QStringLiteral("sa"), fmtNum(abc[0], 2));
+                m_node->set(QStringLiteral("sb"), fmtNum(abc[1], 2));
+                m_node->set(QStringLiteral("sc"), fmtNum(abc[2], 2));
             });
+    } else if (poseBlock) {
+        addBtn(tr("起点 ← 当前位置"), [this, fillPose] {
+            fillPose('s', "startMode", QStringLiteral("1"));
+        });
+        if (k != QLatin1String("Helix"))
+            addBtn(tr("终点 ← 当前位置"), [this, fillPose] {
+                fillPose('e', "endMode", QStringLiteral("0"));
+            });
+        if (k == QLatin1String("ArcVia"))
+            addBtn(tr("经过点 ← 当前位置"), [this, fillPose] { fillPose('w', nullptr, QString()); });
+        if (k == QLatin1String("ArcCenter") || k == QLatin1String("Helix"))
+            addBtn(tr("圆心 ← 当前位置"), [this, notReady] {
+                double c[3];
+                if (!readSnapshot(nullptr, c, nullptr))
+                    return notReady();
+                m_node->set(QStringLiteral("ox"), fmtNum(c[0], 3));
+                m_node->set(QStringLiteral("oy"), fmtNum(c[1], 3));
+                m_node->set(QStringLiteral("oz"), fmtNum(c[2], 3));
+            });
+    } else if (k == QLatin1String("CartSpline")) {
+        addBtn(tr("追加当前位姿"), [this, notReady] {
+            double c[3];
+            double abc[3];
+            if (!readSnapshot(nullptr, c, nullptr, abc))
+                return notReady();
+            QString cur = m_node->get(QStringLiteral("points"));
+            if (!cur.isEmpty() && !cur.endsWith(QLatin1Char('\n')))
+                cur += QLatin1Char('\n');
+            cur += QStringLiteral("%1, %2, %3, %4, %5, %6")
+                       .arg(fmtNum(c[0], 3), fmtNum(c[1], 3), fmtNum(c[2], 3),
+                            fmtNum(abc[0], 2), fmtNum(abc[1], 2), fmtNum(abc[2], 2));
+            m_node->set(QStringLiteral("points"), cur);
+        });
     } else if (k == QLatin1String("Limits")) {
         addBtn(tr("读取该轴当前限幅"), [this, notReady] {
             if (!m_session || !m_session->hasMachine()) return notReady();

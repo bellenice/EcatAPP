@@ -22,6 +22,7 @@
 #include <QToolButton>
 #include <QVBoxLayout>
 
+#include <algorithm>
 #include <cmath>
 
 using namespace etcapp;
@@ -304,9 +305,10 @@ void ManualPage::buildUi()
         auto *g = new QGridLayout;
         g->setHorizontalSpacing(8);
         g->setVerticalSpacing(8);
-        const char *axn[3] = {"X", "Y", "Z"};
-        for (int i = 0; i < 3; ++i) {
-            auto *h = makeLabel(QString::fromLatin1(axn[i]) + tr(" (mm)"), "gridHeader");
+        const char *axn[6] = {"X", "Y", "Z", "A", "B", "C"};
+        const char *unit[6] = {"mm", "mm", "mm", "度", "度", "度"};
+        for (int i = 0; i < 6; ++i) {
+            auto *h = makeLabel(QString::fromLatin1(axn[i]) + tr(" (%1)").arg(QString::fromUtf8(unit[i])), "gridHeader");
             h->setAlignment(Qt::AlignRight);
             g->addWidget(h, 0, 2 + i);
         }
@@ -318,8 +320,8 @@ void ManualPage::buildUi()
         g->addWidget(m_startCurrent, 1, 0);
         g->addWidget(m_startManual, 2, 0);
         // 起点显示/输入共用一行，由「当前位置」单选决定是否可编辑
-        for (int i = 0; i < 3; ++i) {
-            m_start[i] = makeSpin(-1e6, 1e6, 3, 0.0);
+        for (int i = 0; i < 6; ++i) {
+            m_start[i] = makeSpin(-1e6, 1e6, i < 3 ? 3 : 2, 0.0);
             g->addWidget(m_start[i], 1, 2 + i);
         }
         m_endAbs = new QRadioButton(tr("终点：绝对坐标"));
@@ -327,11 +329,11 @@ void ManualPage::buildUi()
         m_endAbs->setChecked(true);
         g->addWidget(m_endAbs, 3, 0);
         g->addWidget(m_endRel, 4, 0);
-        for (int i = 0; i < 3; ++i) {
-            m_end[i] = makeSpin(-1e6, 1e6, 3, 0.0);
+        for (int i = 0; i < 6; ++i) {
+            m_end[i] = makeSpin(-1e6, 1e6, i < 3 ? 3 : 2, 0.0);
             g->addWidget(m_end[i], 3, 2 + i);
         }
-        m_btnEndFromCur = makeButton(tr("取当前位置"), QString(), icons::Crosshair);
+        m_btnEndFromCur = makeButton(tr("取当前位姿"), QString(), icons::Crosshair);
         g->addWidget(m_btnEndFromCur, 4, 2, 1, 3);
         g->setColumnStretch(1, 1);
         body->addLayout(g);
@@ -390,6 +392,8 @@ void ManualPage::buildUi()
             m_endAbs->setChecked(true);
             for (int i = 0; i < 3; ++i)
                 m_end[i]->setValue(p[i]);
+            for (int i = 0; i < 3; ++i)
+                m_end[3 + i]->setValue(m_snap.abc[i]);
         });
         auto refreshPrev = [this] {
             syncLineFields();
@@ -397,7 +401,7 @@ void ManualPage::buildUi()
         };
         for (QRadioButton *r : {m_startCurrent, m_startManual, m_endAbs, m_endRel})
             connect(r, &QRadioButton::toggled, this, refreshPrev);
-        for (int i = 0; i < 3; ++i) {
+        for (int i = 0; i < 6; ++i) {
             connect(m_start[i], QOverload<double>::of(&QDoubleSpinBox::valueChanged), this, refreshPrev);
             connect(m_end[i], QOverload<double>::of(&QDoubleSpinBox::valueChanged), this, refreshPrev);
         }
@@ -464,7 +468,7 @@ void ManualPage::buildUi()
     m_btnReadLim->setProperty("tid", "readlim");
     m_btnApplyLim->setProperty("tid", "applylim");
     m_btnMoveAll->setProperty("tid", "moveall");
-    for (int i = 0; i < 3; ++i) {
+    for (int i = 0; i < 6; ++i) {
         m_start[i]->setProperty("tid", QStringLiteral("start%1").arg(i));
         m_end[i]->setProperty("tid", QStringLiteral("end%1").arg(i));
     }
@@ -797,7 +801,7 @@ void ManualPage::jogCartPress(int axis, int sign, bool rotation)
         double cur[3];
         if (!poseNow(cur))
             return;
-        QVector<double> s{cur[0], cur[1], cur[2], 0, 0, 0};
+        QVector<double> s{cur[0], cur[1], cur[2], pre.abc[0], pre.abc[1], pre.abc[2]};
         QVector<double> e = s;
         e[axis] += sign * m_steps[mode - 1];
         const double v = m_lvmax->value(), a = m_lamax->value();
@@ -914,10 +918,11 @@ void ManualPage::syncLineFields()
     const bool follow = lookCont || m_startCurrent->isChecked();
     double p[3];
     m_snap.cartesianPose(p);
-    for (int i = 0; i < 3; ++i) {
+    double cur6[6] = {p[0], p[1], p[2], m_snap.abc[0], m_snap.abc[1], m_snap.abc[2]};
+    for (int i = 0; i < 6; ++i) {
         m_start[i]->setReadOnly(follow);
         if (follow) {
-            const double v = lookCont ? m_queueEnd[i] : p[i];
+            const double v = lookCont ? m_queueEnd[i] : cur6[i];
             if (std::fabs(m_start[i]->value() - v) > 5e-4) {
                 QSignalBlocker b(m_start[i]);
                 m_start[i]->setValue(v);
@@ -925,30 +930,34 @@ void ManualPage::syncLineFields()
         }
     }
     const int vis = m_snap.axes >= 3 || !m_haveSnap ? 3 : qMax(2, m_snap.axes);
-    for (int i = 0; i < 3; ++i) {
-        m_start[i]->setEnabled(i < vis);
-        m_end[i]->setEnabled(i < vis);
+    for (int i = 0; i < 6; ++i) {
+        const bool on = i >= 3 || i < vis;
+        m_start[i]->setEnabled(on);
+        m_end[i]->setEnabled(on);
     }
     m_queueLabel->setText(m_queued > 0 ? tr("已排队 %1 段").arg(m_queued) : QString());
 }
 
 void ManualPage::updateLinePreview()
 {
-    double s[3], e[3];
-    for (int i = 0; i < 3; ++i) {
+    double s[6], e[6];
+    for (int i = 0; i < 6; ++i) {
         s[i] = m_start[i]->value();
         e[i] = m_endRel->isChecked() ? s[i] + m_end[i]->value() : m_end[i]->value();
     }
     const double L = std::sqrt(std::pow(e[0] - s[0], 2) + std::pow(e[1] - s[1], 2) + std::pow(e[2] - s[2], 2));
+    const double ang = std::sqrt(std::pow(e[3] - s[3], 2) + std::pow(e[4] - s[4], 2) + std::pow(e[5] - s[5], 2));
     const double v = m_lvmax->value(), a = m_lamax->value();
-    if (L < 1e-9 || v <= 0 || a <= 0) {
+    if ((L < 1e-9 && ang < 1e-6) || v <= 0 || a <= 0) {
         m_linePreview->setText(tr("距离 0 mm"));
         return;
     }
-    const double t = L >= v * v / a ? L / v + v / a : 2.0 * std::sqrt(L / a); // 梯形近似
-    m_linePreview->setText(tr("终点 (%1, %2, %3) · 距离 %4 mm · 约 %5 s（梯形近似，实际含加加速度过渡会略长）")
+    const double path = std::max(L, ang); // 与控制器一致：1 度按 1 毫米计入路程
+    const double t = path >= v * v / a ? path / v + v / a : 2.0 * std::sqrt(path / a);
+    m_linePreview->setText(tr("终点 (%1, %2, %3, %4, %5, %6) · 距离 %7 mm · 姿态 %8 ° · 约 %9 s")
                                .arg(e[0], 0, 'f', 3).arg(e[1], 0, 'f', 3).arg(e[2], 0, 'f', 3)
-                               .arg(L, 0, 'f', 3).arg(t, 0, 'f', 2));
+                               .arg(e[3], 0, 'f', 2).arg(e[4], 0, 'f', 2).arg(e[5], 0, 'f', 2)
+                               .arg(L, 0, 'f', 3).arg(ang, 0, 'f', 2).arg(t, 0, 'f', 2));
 }
 
 void ManualPage::doMoveLine()
@@ -969,13 +978,15 @@ void ManualPage::doMoveLine()
         return;
     const bool lookCont = lookOn && m_queued > 0;
     const bool stage = m_snap.isCartesianStage();
+    const Snapshot snap = m_haveSnap ? m_snap : m_session->lastSnapshot();
 
-    double s[3], e[3];
-    for (int i = 0; i < 3; ++i) {
+    double s[6], e[6];
+    const double cur6[6] = {cur[0], cur[1], cur[2], snap.abc[0], snap.abc[1], snap.abc[2]};
+    for (int i = 0; i < 6; ++i) {
         if (lookCont)
             s[i] = m_queueEnd[i];
         else if (m_startCurrent->isChecked())
-            s[i] = cur[i];
+            s[i] = cur6[i];
         else
             s[i] = m_start[i]->value();
         e[i] = m_endRel->isChecked() ? s[i] + m_end[i]->value() : m_end[i]->value();
@@ -1001,15 +1012,15 @@ void ManualPage::doMoveLine()
         }
     }
 
-    const QVector<double> sv{s[0], s[1], s[2], 0, 0, 0};
-    const QVector<double> ev{e[0], e[1], e[2], 0, 0, 0};
+    const QVector<double> sv{s[0], s[1], s[2], s[3], s[4], s[5]};
+    const QVector<double> ev{e[0], e[1], e[2], e[3], e[4], e[5]};
     if (!m_session->moveLine(sv, ev, vmax, amax))
         return;
     Q_EMIT motionRecorded(QStringLiteral("r.move_line([%1], [%2], %3, %4)")
                               .arg(listOf(sv), listOf(ev), gnum(vmax), gnum(amax)));
     if (lookOn) {
         ++m_queued;
-        for (int i = 0; i < 3; ++i)
+        for (int i = 0; i < 6; ++i)
             m_queueEnd[i] = e[i];
         syncLineFields();
     }

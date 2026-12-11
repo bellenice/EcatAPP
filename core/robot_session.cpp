@@ -734,6 +734,7 @@ bool RobotSession::parseSnapshotJson(const QString &json, Snapshot *out) const
     const QJsonArray sw = o.value(QLatin1String("sw")).toArray();
     const QJsonArray units = o.value(QLatin1String("units")).toArray();
     const QJsonArray xyz = o.value(QLatin1String("xyz")).toArray();
+    const QJsonArray abc = o.value(QLatin1String("abc")).toArray();
     s.joints.reserve(joints.size());
     for (const auto &v : joints)
         s.joints.push_back(v.toDouble());
@@ -748,6 +749,8 @@ bool RobotSession::parseSnapshotJson(const QString &json, Snapshot *out) const
         s.units.push_back(v.toString());
     for (int i = 0; i < 3 && i < xyz.size(); ++i)
         s.xyz[i] = xyz.at(i).toDouble();
+    for (int i = 0; i < 3 && i < abc.size(); ++i)
+        s.abc[i] = abc.at(i).toDouble();
     *out = s;
     return true;
 }
@@ -1023,6 +1026,292 @@ bool RobotSession::pathEnd()
         return false;
     return runChecked(QStringLiteral("PATH_END %1").arg(handleId()),
                       QStringLiteral("PATH_END"));
+}
+
+bool RobotSession::hold()
+{
+    if (!onIo())
+        return offIoBool([this] { return hold(); });
+    if (!requireHandle())
+        return false;
+    return runChecked(QStringLiteral("HOLD %1").arg(handleId()), QStringLiteral("HOLD"));
+}
+
+bool RobotSession::moveArcR(const QVector<double> &start, const QVector<double> &end,
+                            double radius, bool clockwise, double vmax, double amax)
+{
+    if (!onIo())
+        return offIoBool([this, start, end, radius, clockwise, vmax, amax] {
+            return moveArcR(start, end, radius, clockwise, vmax, amax);
+        });
+    if (!requireHandle())
+        return false;
+    if (start.size() != 6 || end.size() != 6) {
+        setError(QStringLiteral("ERR MOVE_ARC_R_need_6"));
+        return false;
+    }
+    return runChecked(QStringLiteral("MOVE_ARC_R %1 %2 %3 %4 %5 %6 %7")
+                          .arg(handleId())
+                          .arg(packNums(start))
+                          .arg(packNums(end))
+                          .arg(radius, 0, 'g', 10)
+                          .arg(clockwise ? 1 : 0)
+                          .arg(vmax, 0, 'g', 10)
+                          .arg(amax, 0, 'g', 10),
+                      QStringLiteral("MOVE_ARC_R"));
+}
+
+bool RobotSession::moveArcVia(const QVector<double> &start, const QVector<double> &via,
+                              const QVector<double> &end, double vmax, double amax)
+{
+    if (!onIo())
+        return offIoBool([this, start, via, end, vmax, amax] {
+            return moveArcVia(start, via, end, vmax, amax);
+        });
+    if (!requireHandle())
+        return false;
+    if (start.size() != 6 || via.size() != 6 || end.size() != 6) {
+        setError(QStringLiteral("ERR MOVE_ARC_VIA_need_6"));
+        return false;
+    }
+    return runChecked(QStringLiteral("MOVE_ARC_VIA %1 %2 %3 %4 %5 %6")
+                          .arg(handleId())
+                          .arg(packNums(start))
+                          .arg(packNums(via))
+                          .arg(packNums(end))
+                          .arg(vmax, 0, 'g', 10)
+                          .arg(amax, 0, 'g', 10),
+                      QStringLiteral("MOVE_ARC_VIA"));
+}
+
+bool RobotSession::moveArcCenter(const QVector<double> &start, const QVector<double> &end,
+                                 double cx, double cy, double cz, bool clockwise,
+                                 double vmax, double amax)
+{
+    if (!onIo())
+        return offIoBool([this, start, end, cx, cy, cz, clockwise, vmax, amax] {
+            return moveArcCenter(start, end, cx, cy, cz, clockwise, vmax, amax);
+        });
+    if (!requireHandle())
+        return false;
+    if (start.size() != 6 || end.size() != 6) {
+        setError(QStringLiteral("ERR MOVE_ARC_CENTER_need_6"));
+        return false;
+    }
+    return runChecked(QStringLiteral("MOVE_ARC_CENTER %1 %2 %3 %4 %5 %6 %7 %8 %9")
+                          .arg(handleId())
+                          .arg(packNums(start))
+                          .arg(packNums(end))
+                          .arg(cx, 0, 'g', 10)
+                          .arg(cy, 0, 'g', 10)
+                          .arg(cz, 0, 'g', 10)
+                          .arg(clockwise ? 1 : 0)
+                          .arg(vmax, 0, 'g', 10)
+                          .arg(amax, 0, 'g', 10),
+                      QStringLiteral("MOVE_ARC_CENTER"));
+}
+
+bool RobotSession::moveHelix(const QVector<double> &start, double cx, double cy, double cz,
+                             double ax, double ay, double az, double radius, double lead,
+                             double turns, double vmax, double amax)
+{
+    if (!onIo())
+        return offIoBool([this, start, cx, cy, cz, ax, ay, az, radius, lead, turns, vmax, amax] {
+            return moveHelix(start, cx, cy, cz, ax, ay, az, radius, lead, turns, vmax, amax);
+        });
+    if (!requireHandle())
+        return false;
+    if (start.size() != 6) {
+        setError(QStringLiteral("ERR MOVE_HELIX_need_6"));
+        return false;
+    }
+    const auto g = [](double v) { return QString::number(v, 'g', 10); };
+    const QString line = QStringLiteral("MOVE_HELIX %1 %2 %3 %4 %5 %6 %7 %8 %9")
+                             .arg(handleId())
+                             .arg(packNums(start))
+                             .arg(g(cx))
+                             .arg(g(cy))
+                             .arg(g(cz))
+                             .arg(g(ax))
+                             .arg(g(ay))
+                             .arg(g(az))
+                             .arg(g(radius))
+                         + QLatin1Char(' ') + g(lead) + QLatin1Char(' ') + g(turns)
+                         + QLatin1Char(' ') + g(vmax) + QLatin1Char(' ') + g(amax);
+    return runChecked(line, QStringLiteral("MOVE_HELIX"));
+}
+
+bool RobotSession::movePoly(const QVector<double> &start, const QVector<double> &end,
+                            int order, double vmax, double amax)
+{
+    if (!onIo())
+        return offIoBool([this, start, end, order, vmax, amax] {
+            return movePoly(start, end, order, vmax, amax);
+        });
+    if (!requireHandle())
+        return false;
+    if (start.size() != 6 || end.size() != 6) {
+        setError(QStringLiteral("ERR MOVE_POLY_need_6"));
+        return false;
+    }
+    return runChecked(QStringLiteral("MOVE_POLY %1 %2 %3 %4 %5 %6")
+                          .arg(handleId())
+                          .arg(packNums(start))
+                          .arg(packNums(end))
+                          .arg(order)
+                          .arg(vmax, 0, 'g', 10)
+                          .arg(amax, 0, 'g', 10),
+                      QStringLiteral("MOVE_POLY"));
+}
+
+bool RobotSession::moveSpline(const QVector<double> &poses, double vmax, double amax)
+{
+    if (!onIo())
+        return offIoBool([this, poses, vmax, amax] { return moveSpline(poses, vmax, amax); });
+    if (!requireHandle())
+        return false;
+    if (poses.size() < 12 || poses.size() % 6 != 0) {
+        setError(QStringLiteral("ERR MOVE_SPLINE_points"));
+        return false;
+    }
+    const int n = poses.size() / 6;
+    return runChecked(QStringLiteral("MOVE_SPLINE %1 %2 %3 %4 %5")
+                          .arg(handleId())
+                          .arg(vmax, 0, 'g', 10)
+                          .arg(amax, 0, 'g', 10)
+                          .arg(n)
+                          .arg(packNums(poses)),
+                      QStringLiteral("MOVE_SPLINE"));
+}
+
+bool RobotSession::moveT(int axis, double position)
+{
+    if (!onIo())
+        return offIoBool([this, axis, position] { return moveT(axis, position); });
+    if (!requireHandle())
+        return false;
+    return runChecked(QStringLiteral("MOVE_T %1 %2 %3")
+                          .arg(handleId())
+                          .arg(axis)
+                          .arg(position, 0, 'g', 10),
+                      QStringLiteral("MOVE_T"));
+}
+
+bool RobotSession::moveSplineAxis(int axis, const QVector<double> &points)
+{
+    if (!onIo())
+        return offIoBool([this, axis, points] { return moveSplineAxis(axis, points); });
+    if (!requireHandle())
+        return false;
+    if (points.size() < 2) {
+        setError(QStringLiteral("ERR MOVE_SPLINE_AXIS_points"));
+        return false;
+    }
+    return runChecked(QStringLiteral("MOVE_SPLINE_AXIS %1 %2 %3 %4")
+                          .arg(handleId())
+                          .arg(axis)
+                          .arg(points.size())
+                          .arg(packNums(points)),
+                      QStringLiteral("MOVE_SPLINE_AXIS"));
+}
+
+bool RobotSession::movePvt(int axis, const QVector<double> &posVelTime)
+{
+    if (!onIo())
+        return offIoBool([this, axis, posVelTime] { return movePvt(axis, posVelTime); });
+    if (!requireHandle())
+        return false;
+    if (posVelTime.size() < 6 || posVelTime.size() % 3 != 0) {
+        setError(QStringLiteral("ERR MOVE_PVT_points"));
+        return false;
+    }
+    return runChecked(QStringLiteral("MOVE_PVT %1 %2 %3 %4")
+                          .arg(handleId())
+                          .arg(axis)
+                          .arg(posVelTime.size() / 3)
+                          .arg(packNums(posVelTime)),
+                      QStringLiteral("MOVE_PVT"));
+}
+
+bool RobotSession::gear(int slave, int master, double ratio)
+{
+    if (!onIo())
+        return offIoBool([this, slave, master, ratio] { return gear(slave, master, ratio); });
+    if (!requireHandle())
+        return false;
+    return runChecked(QStringLiteral("GEAR %1 %2 %3 %4")
+                          .arg(handleId())
+                          .arg(slave)
+                          .arg(master)
+                          .arg(ratio, 0, 'g', 10),
+                      QStringLiteral("GEAR"));
+}
+
+bool RobotSession::cam(int slave, int master, const QVector<double> &table)
+{
+    if (!onIo())
+        return offIoBool([this, slave, master, table] { return cam(slave, master, table); });
+    if (!requireHandle())
+        return false;
+    if (table.size() % 3 != 0) {
+        setError(QStringLiteral("ERR CAM_table"));
+        return false;
+    }
+    QString line = QStringLiteral("CAM %1 %2 %3 %4")
+                       .arg(handleId())
+                       .arg(slave)
+                       .arg(master)
+                       .arg(table.size() / 3);
+    if (!table.isEmpty())
+        line += QLatin1Char(' ') + packNums(table);
+    return runChecked(line, QStringLiteral("CAM"));
+}
+
+bool RobotSession::gantry(int axisA, int axisB, double maxCorrection)
+{
+    if (!onIo())
+        return offIoBool([this, axisA, axisB, maxCorrection] {
+            return gantry(axisA, axisB, maxCorrection);
+        });
+    if (!requireHandle())
+        return false;
+    return runChecked(QStringLiteral("GANTRY %1 %2 %3 %4")
+                          .arg(handleId())
+                          .arg(axisA)
+                          .arg(axisB)
+                          .arg(maxCorrection, 0, 'g', 10),
+                      QStringLiteral("GANTRY"));
+}
+
+bool RobotSession::cycleStatsReset()
+{
+    if (!onIo())
+        return offIoBool([this] { return cycleStatsReset(); });
+    if (!requireHandle())
+        return false;
+    return runChecked(QStringLiteral("CYCLE_STATS_RESET %1").arg(handleId()),
+                      QStringLiteral("CYCLE_STATS_RESET"));
+}
+
+bool RobotSession::cycleStats(QString &json)
+{
+    if (!onIo()) {
+        bool ok = false;
+        QMetaObject::invokeMethod(m_hub, [&] { ok = cycleStats(json); },
+                                  Qt::BlockingQueuedConnection);
+        return ok;
+    }
+    if (!requireHandle())
+        return false;
+    const CommandResult r = cmd(QStringLiteral("CYCLE_STATS %1").arg(handleId()));
+    if (!r.ok) {
+        setError(r.payload);
+        Q_EMIT logMessage(QStringLiteral("CYCLE_STATS → %1").arg(r.payload));
+        return false;
+    }
+    json = r.payload;
+    Q_EMIT logMessage(QStringLiteral("CYCLE_STATS → %1").arg(r.payload));
+    return true;
 }
 
 } // namespace etcapp

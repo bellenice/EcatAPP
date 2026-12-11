@@ -67,33 +67,165 @@ QList<KindDef> buildKinds()
     k << K("MoveJoints", tr8("多轴联动"), "运动", "#1F5FA8", Shape::Leaf, tr8("所有轴同时走到各自的目标位置。"),
            {F(T::Joints, "joints", tr8("各轴目标"), QStringLiteral("0, 0, 0"), QString(), tr8("按轴号顺序，用逗号分隔，个数 = 轴数")), waitF});
     k << K("Line", tr8("直线插补"), "运动", "#1F5FA8", Shape::Leaf,
-           tr8("XYZ 直线运动。起点默认取机器当前位置，不会出现起点跳变。"),
+           tr8("末端沿直线走到目标位姿。X Y Z 为毫米，A B C 为度。起点默认取当前位姿。终点为绝对坐标时，姿态填 0 会收到 0 度；选相对增量时，0 表示姿态不变。"),
            {F(T::Choice, "startMode", tr8("起点"), QStringLiteral("0"), QString(),
-              tr8("当前位置：从机器当前指令位置出发（推荐）。\n指定：手动给起点；若与当前位置不一致，机器会先猛冲到起点。"), QString(),
+              tr8("当前位置：从机器当前位姿出发（推荐）。\n指定：手动给起点；若与当前位置不一致，机器会先猛冲到起点。"), QString(),
               {tr8("当前位置"), tr8("指定")}),
             F(T::Expr, "sx", tr8("起点 X"), QStringLiteral("0"), QStringLiteral("mm"), QString(), QStringLiteral("startMode=1")),
             F(T::Expr, "sy", tr8("起点 Y"), QStringLiteral("0"), QStringLiteral("mm"), QString(), QStringLiteral("startMode=1")),
             F(T::Expr, "sz", tr8("起点 Z"), QStringLiteral("0"), QStringLiteral("mm"), QString(), QStringLiteral("startMode=1")),
+            F(T::Expr, "sa", tr8("起点 A"), QStringLiteral("0"), tr8("度"), QString(), QStringLiteral("startMode=1")),
+            F(T::Expr, "sb", tr8("起点 B"), QStringLiteral("0"), tr8("度"), QString(), QStringLiteral("startMode=1")),
+            F(T::Expr, "sc", tr8("起点 C"), QStringLiteral("0"), tr8("度"), QString(), QStringLiteral("startMode=1")),
             F(T::Choice, "endMode", tr8("终点"), QStringLiteral("0"), QString(), QString(), QString(), endModes),
             F(T::Expr, "ex", tr8("X"), QStringLiteral("10"), QStringLiteral("mm")),
             F(T::Expr, "ey", tr8("Y"), QStringLiteral("0"), QStringLiteral("mm")),
             F(T::Expr, "ez", tr8("Z"), QStringLiteral("0"), QStringLiteral("mm")),
+            F(T::Expr, "ea", tr8("A"), QStringLiteral("0"), tr8("度")),
+            F(T::Expr, "eb", tr8("B"), QStringLiteral("0"), tr8("度")),
+            F(T::Expr, "ec", tr8("C"), QStringLiteral("0"), tr8("度")),
             F(T::Expr, "vmax", tr8("速度"), QStringLiteral("20"), QStringLiteral("mm/s")),
-            F(T::Expr, "amax", tr8("加速度"), QStringLiteral("200"), QStringLiteral("mm/s²"), tr8("加加速度由 SDK 固定为 加速度×10")),
+            F(T::Expr, "amax", tr8("加速度"), QStringLiteral("200"), QStringLiteral("mm/s²"), tr8("加加速度由控制器固定为 加速度×10")),
             waitF});
     k << K("Jog", tr8("轴点动"), "运动", "#1F5FA8", Shape::Leaf, tr8("让一个轴以给定速度运行一段时间后停止。"),
            {axisF, F(T::Expr, "vel", tr8("速度"), QStringLiteral("5"), tr8("轴单位/s"), tr8("负数为反方向")),
             F(T::Expr, "seconds", tr8("持续时间"), QStringLiteral("1"), QStringLiteral("s"))});
+    k << K("Hold", tr8("减速停"), "运动", "#1F5FA8", Shape::Leaf,
+           tr8("按当前加速度减速停下，周期和使能保持。和急停不同，停完不用清故障。"),
+           {waitF});
+    k << K("MoveT", tr8("T 曲线定位"), "运动", "#1F5FA8", Shape::Leaf,
+           tr8("单轴按 T 曲线走到绝对位置。速度仍由「轴限幅」决定。"),
+           {axisF, F(T::Expr, "pos", tr8("目标位置"), QStringLiteral("0"), tr8("轴单位"), tr8("可以写表达式，如 i*10")), waitF});
+
+    const Field vmaxF = F(T::Expr, "vmax", tr8("速度"), QStringLiteral("20"), QStringLiteral("mm/s"));
+    const Field amaxF = F(T::Expr, "amax", tr8("加速度"), QStringLiteral("200"), QStringLiteral("mm/s²"),
+                          tr8("加加速度由控制器固定为 加速度×10"));
+    const Field startModeF = F(T::Choice, "startMode", tr8("起点"), QStringLiteral("0"), QString(),
+                               tr8("当前位置：运行到这一步时读取机器位姿。\n指定：使用下面填写的起点；与当前位置不一致时，机器会先冲到起点。"),
+                               QString(), {tr8("当前位置"), tr8("指定")});
+    const Field endModeF = F(T::Choice, "endMode", tr8("终点"), QStringLiteral("0"), QString(), QString(), QString(), endModes);
+    const Field cwF = F(T::Choice, "cw", tr8("方向"), QStringLiteral("0"), QString(), QString(), QString(),
+                        {tr8("顺时针"), tr8("逆时针")});
+    auto addPose = [](QList<Field> &dst, const char *pre, const QString &title, const QString &showIf, const char *xdef) {
+        struct Item { const char *suf; const char *lab; const char *unit; } items[] = {
+            {"x", "X", "mm"}, {"y", "Y", "mm"}, {"z", "Z", "mm"},
+            {"a", "A", "度"}, {"b", "B", "度"}, {"c", "C", "度"},
+        };
+        for (const Item &it : items) {
+            const QByteArray key = QByteArray(pre) + it.suf;
+            const QString def = it.suf[0] == 'x' ? QString::fromUtf8(xdef) : QStringLiteral("0");
+            dst << F(T::Expr, key.constData(), title + QLatin1Char(' ') + tr8(it.lab), def,
+                     QString::fromUtf8(it.unit), QString(), showIf);
+        }
+    };
+    QList<Field> arcR;
+    arcR << startModeF;
+    addPose(arcR, "s", tr8("起点"), QStringLiteral("startMode=1"), "0");
+    arcR << endModeF;
+    addPose(arcR, "e", tr8("终点"), QString(), "10");
+    arcR << F(T::Expr, "radius", tr8("半径"), QStringLiteral("20"), QStringLiteral("mm"),
+              tr8("两点距离不能大于直径"))
+         << cwF << vmaxF << amaxF << waitF;
+    k << K("ArcR", tr8("半径圆弧"), "曲线", "#0E7490", Shape::Leaf,
+           tr8("从起点沿圆弧走到终点。姿态 A/B/C 单位是度。"), arcR);
+
+    QList<Field> arcVia;
+    arcVia << startModeF;
+    addPose(arcVia, "s", tr8("起点"), QStringLiteral("startMode=1"), "0");
+    addPose(arcVia, "w", tr8("经过"), QString(), "5");
+    arcVia << endModeF;
+    addPose(arcVia, "e", tr8("终点"), QString(), "10");
+    arcVia << vmaxF << amaxF << waitF;
+    k << K("ArcVia", tr8("经过点圆弧"), "曲线", "#0E7490", Shape::Leaf,
+           tr8("圆弧同时经过起点、经过点和终点。经过点按绝对坐标填写。"), arcVia);
+
+    QList<Field> arcC;
+    arcC << startModeF;
+    addPose(arcC, "s", tr8("起点"), QStringLiteral("startMode=1"), "0");
+    arcC << endModeF;
+    addPose(arcC, "e", tr8("终点"), QString(), "10");
+    arcC << F(T::Expr, "ox", tr8("圆心 X"), QStringLiteral("5"), QStringLiteral("mm"))
+         << F(T::Expr, "oy", tr8("圆心 Y"), QStringLiteral("0"), QStringLiteral("mm"))
+         << F(T::Expr, "oz", tr8("圆心 Z"), QStringLiteral("0"), QStringLiteral("mm"))
+         << cwF << vmaxF << amaxF << waitF;
+    k << K("ArcCenter", tr8("圆心圆弧"), "曲线", "#0E7490", Shape::Leaf,
+           tr8("已知圆心的圆弧。圆心是 x y z，单位毫米。"), arcC);
+
+    QList<Field> helix;
+    helix << startModeF;
+    addPose(helix, "s", tr8("起点"), QStringLiteral("startMode=1"), "0");
+    helix << F(T::Expr, "ox", tr8("圆心 X"), QStringLiteral("0"), QStringLiteral("mm"))
+          << F(T::Expr, "oy", tr8("圆心 Y"), QStringLiteral("0"), QStringLiteral("mm"))
+          << F(T::Expr, "oz", tr8("圆心 Z"), QStringLiteral("0"), QStringLiteral("mm"))
+          << F(T::Expr, "ux", tr8("轴向 X"), QStringLiteral("0"))
+          << F(T::Expr, "uy", tr8("轴向 Y"), QStringLiteral("0"))
+          << F(T::Expr, "uz", tr8("轴向 Z"), QStringLiteral("1"), QString(), tr8("螺旋前进的方向，不必是单位向量"))
+          << F(T::Expr, "radius", tr8("半径"), QStringLiteral("20"), QStringLiteral("mm"))
+          << F(T::Expr, "lead", tr8("导程"), QStringLiteral("5"), QStringLiteral("mm"), tr8("每转沿轴向前进的距离，可为负"))
+          << F(T::Expr, "turns", tr8("圈数"), QStringLiteral("1"), QString(), tr8("可为小数或负数"))
+          << vmaxF << amaxF << waitF;
+    k << K("Helix", tr8("螺旋线"), "曲线", "#0E7490", Shape::Leaf, tr8("绕圆心和轴向走螺旋线。"), helix);
+
+    QList<Field> poly;
+    poly << startModeF;
+    addPose(poly, "s", tr8("起点"), QStringLiteral("startMode=1"), "0");
+    poly << endModeF;
+    addPose(poly, "e", tr8("终点"), QString(), "10");
+    poly << F(T::Choice, "order", tr8("次数"), QStringLiteral("1"), QString(), tr8("阶次越高，起停越平"), QString(),
+              {tr8("3 次"), tr8("5 次")})
+         << vmaxF << amaxF << waitF;
+    k << K("Poly", tr8("多项式过渡"), "曲线", "#0E7490", Shape::Leaf,
+           tr8("用多项式从起点过渡到终点，起停速度为零。"), poly);
+
+    k << K("CartSpline", tr8("样条曲线"), "曲线", "#0E7490", Shape::Leaf,
+           tr8("按点表走笛卡尔样条。每行一个位姿，至少两行。"),
+           {F(T::Code, "points", tr8("点表"), QStringLiteral("0, 0, 0, 0, 0, 0\n10, 0, 0, 0, 0, 0"), QString(),
+              tr8("每行：x, y, z, a, b, c。x y z 毫米，a b c 度。可以写表达式。")),
+            vmaxF, amaxF, waitF});
+
+    k << K("SplineAxis", tr8("单轴样条"), "单轴曲线", "#1F5FA8", Shape::Leaf,
+           tr8("一个轴按样条经过这些位置。每行一个位置，至少两行。"),
+           {axisF, F(T::Code, "points", tr8("位置"), QStringLiteral("0\n10"), QString(), tr8("每行一个位置，轴单位。可以写表达式。")), waitF});
+    k << K("Pvt", tr8("单轴 PVT"), "单轴曲线", "#1F5FA8", Shape::Leaf,
+           tr8("按位置、速度、时间表驱动一个轴。每行一点，至少两行，时间必须递增。"),
+           {axisF, F(T::Code, "points", tr8("点表"), QStringLiteral("0, 0, 0\n10, 0, 1"), QString(),
+              tr8("每行：位置, 速度, 时间。位置为轴单位，时间为秒。")), waitF});
+
+    k << K("Gear", tr8("电子齿轮"), "同步", "#6D5BD0", Shape::Leaf,
+           tr8("从轴按比例跟随主轴。比例填 0 则脱开从轴。笛卡尔运动进行时，不要把机型轴设成从轴。"),
+           {F(T::Axis, "slave", tr8("从轴"), QStringLiteral("1")),
+            F(T::Axis, "master", tr8("主轴"), QStringLiteral("0")),
+            F(T::Expr, "ratio", tr8("比例"), QStringLiteral("1"), QString(), tr8("从轴增量 = 主轴增量 × 比例。0 表示脱开"))});
+    k << K("Cam", tr8("电子凸轮"), "同步", "#6D5BD0", Shape::Leaf,
+           tr8("从轴按凸轮表跟随主轴。点表留空则脱开。"),
+           {F(T::Axis, "slave", tr8("从轴"), QStringLiteral("1")),
+            F(T::Axis, "master", tr8("主轴"), QStringLiteral("0")),
+            F(T::Code, "points", tr8("凸轮表"), QStringLiteral("0, 0, 0\n1, 1, 0"), QString(),
+              tr8("每行：主轴位置, 从轴位置, 从轴速度。留空表示脱开。"))});
+    k << K("Gantry", tr8("龙门纠偏"), "同步", "#6D5BD0", Shape::Leaf,
+           tr8("两根轴保持同步，偏差超过允许值就限制纠正量。选「脱开」则取消。"),
+           {F(T::Axis, "axis", tr8("轴 A"), QStringLiteral("0")),
+            F(T::Axis, "axisb", tr8("轴 B"), QStringLiteral("1")),
+            F(T::Choice, "on", tr8("状态"), QStringLiteral("0"), QString(), QString(), QString(), {tr8("纠偏"), tr8("脱开")}),
+            F(T::Expr, "corr", tr8("最大纠正"), QStringLiteral("1"), tr8("轴单位"), tr8("两轴偏差的纠正上限"), QStringLiteral("on=0"))});
+
+    k << K("CycleStats", tr8("周期统计"), "诊断", "#5B7DB1", Shape::Leaf,
+           tr8("读取本段运行的周期统计，并显示在输出里。"));
+    k << K("CycleStatsReset", tr8("清周期统计"), "诊断", "#5B7DB1", Shape::Leaf,
+           tr8("把周期统计清零，从下一次计数。"));
     // ---------------- 连续轨迹
     k << K("Path", tr8("连续轨迹"), "连续轨迹", "#0F8B8D", Shape::Loop,
            tr8("里面放「轨迹直线」。各段先排队，走完整条轨迹才返回；拐角按过渡半径平滑，不停顿。"),
            {F(T::Expr, "blend", tr8("过渡半径"), QStringLiteral("2"), QStringLiteral("mm"), tr8("拐角处的圆滑半径；0 表示不过渡"))});
     k << K("PathLine", tr8("轨迹直线"), "连续轨迹", "#0F8B8D", Shape::Leaf,
-           tr8("连续轨迹中的一段直线；起点自动接上一段的终点。必须放在「连续轨迹」里面。"),
+           tr8("连续轨迹中的一段直线，带姿态。起点自动接上一段的终点。必须放在「连续轨迹」里面。"),
            {F(T::Choice, "endMode", tr8("终点"), QStringLiteral("0"), QString(), QString(), QString(), endModes),
             F(T::Expr, "ex", tr8("X"), QStringLiteral("10"), QStringLiteral("mm")),
             F(T::Expr, "ey", tr8("Y"), QStringLiteral("0"), QStringLiteral("mm")),
             F(T::Expr, "ez", tr8("Z"), QStringLiteral("0"), QStringLiteral("mm")),
+            F(T::Expr, "ea", tr8("A"), QStringLiteral("0"), tr8("度")),
+            F(T::Expr, "eb", tr8("B"), QStringLiteral("0"), tr8("度")),
+            F(T::Expr, "ec", tr8("C"), QStringLiteral("0"), tr8("度")),
             F(T::Expr, "vmax", tr8("速度"), QStringLiteral("20"), QStringLiteral("mm/s")),
             F(T::Expr, "amax", tr8("加速度"), QStringLiteral("200"), QStringLiteral("mm/s²"))});
     // ---------------- 参数
@@ -664,6 +796,36 @@ QString Program::summary(const Node *n) const
         return (rel ? QStringLiteral("当前 Δ") : QStringLiteral("当前 → ")) + end + v;
     }
     if (k == QLatin1String("Jog")) return QStringLiteral("%1  %2 × %3 s").arg(axis(g("axis")), g("vel"), g("seconds"));
+    if (k == QLatin1String("MoveT")) return QStringLiteral("%1 → %2").arg(axis(g("axis")), g("pos"));
+    if (k == QLatin1String("ArcR"))
+        return QStringLiteral("R %1 → (%2, %3, %4)").arg(g("radius"), g("ex"), g("ey"), g("ez"));
+    if (k == QLatin1String("ArcVia"))
+        return QStringLiteral("经 (%1, %2, %3)").arg(g("wx"), g("wy"), g("wz"));
+    if (k == QLatin1String("ArcCenter") || k == QLatin1String("Helix"))
+        return QStringLiteral("圆心 (%1, %2, %3)").arg(g("ox"), g("oy"), g("oz"));
+    if (k == QLatin1String("Poly"))
+        return QStringLiteral("%1 次 → (%2, %3, %4)").arg(g("order") == QLatin1String("0") ? QStringLiteral("3") : QStringLiteral("5"),
+                                                         g("ex"), g("ey"), g("ez"));
+    if (k == QLatin1String("CartSpline") || k == QLatin1String("Pvt") || k == QLatin1String("Cam")) {
+        int nlines = 0;
+        for (QString line : n->get(QStringLiteral("points")).split(QLatin1Char('\n'))) {
+            line = line.trimmed();
+            if (!line.isEmpty() && !line.startsWith(QLatin1Char('#')))
+                ++nlines;
+        }
+        if (k == QLatin1String("CartSpline"))
+            return QStringLiteral("%1 个点").arg(nlines);
+        if (k == QLatin1String("Pvt"))
+            return QStringLiteral("%1  %2 点").arg(axis(g("axis"))).arg(nlines);
+        return QStringLiteral("%1←%2  %3 点").arg(axis(g("slave")), axis(g("master"))).arg(nlines);
+    }
+    if (k == QLatin1String("SplineAxis"))
+        return QStringLiteral("%1  样条").arg(axis(g("axis")));
+    if (k == QLatin1String("Gear"))
+        return QStringLiteral("%1 = %2 × %3").arg(axis(g("slave")), g("ratio"), axis(g("master")));
+    if (k == QLatin1String("Gantry"))
+        return g("on") == QLatin1String("1") ? QStringLiteral("脱开")
+                                             : QStringLiteral("%1 / %2  ±%3").arg(axis(g("axis")), axis(g("axisb")), g("corr"));
     if (k == QLatin1String("Limits")) return QStringLiteral("%1  v=%2 a=%3").arg(axis(g("axis")), g("vmax"), g("amax"));
     if (k == QLatin1String("Delay")) return QStringLiteral("%1 s").arg(g("seconds"));
     if (k == QLatin1String("WaitIdle")) return QStringLiteral("超时 %1 ms").arg(g("timeout"));
@@ -705,9 +867,9 @@ struct Gen {
         return v;
     }
 
-    QString axis(const Node *n)
+    QString axisKey(const Node *n, const char *key)
     {
-        const QString v = trim1(n->get(QStringLiteral("axis")));
+        const QString v = trim1(n->get(QLatin1String(key)));
         bool ok = false;
         const int i = v.toInt(&ok);
         if (!ok) {
@@ -717,6 +879,124 @@ struct Gen {
         if (opt.axisCount > 0 && i >= opt.axisCount)
             issue(n, Issue::Error, QStringLiteral("轴号 %1 超出范围（机型只有 %2 个轴）").arg(i).arg(opt.axisCount));
         return QString::number(i);
+    }
+
+    QString axis(const Node *n) { return axisKey(n, "axis"); }
+
+    QString poseExpr(const Node *n, char pre)
+    {
+        const char suf[] = "xyzabc";
+        QStringList p;
+        char key[3] = {pre, 0, 0};
+        for (int i = 0; i < 6; ++i) {
+            key[1] = suf[i];
+            p << ex(n, key);
+        }
+        return QStringLiteral("[") + p.join(QStringLiteral(", ")) + QStringLiteral("]");
+    }
+
+    QString relPose(const Node *n)
+    {
+        const char suf[] = "xyzabc";
+        QStringList p;
+        char key[3] = {'e', 0, 0};
+        for (int i = 0; i < 6; ++i) {
+            key[1] = suf[i];
+            p << QStringLiteral("_pose[") + QString::number(i) + QStringLiteral("] + (") + ex(n, key) + QStringLiteral(")");
+        }
+        return QStringLiteral("[") + p.join(QStringLiteral(", ")) + QStringLiteral("]");
+    }
+
+    struct PoseCall {
+        QStringList pre;
+        QString start;
+        QString end;
+    };
+
+    PoseCall poses(const Node *n)
+    {
+        PoseCall r;
+        const bool specified = n->get(QStringLiteral("startMode")) == QLatin1String("1");
+        const bool relative = n->get(QStringLiteral("endMode")) == QLatin1String("1");
+        if (specified)
+            issue(n, Issue::Info, QStringLiteral("起点是手动指定的；若与机器当前位置不一致，机器会先猛冲到起点"));
+        if (relative) {
+            r.pre << QStringLiteral("_pose = ") + (specified ? poseExpr(n, 's') : QStringLiteral("r.synced_pose()"));
+            r.start = QStringLiteral("_pose");
+            r.end = relPose(n);
+        } else {
+            r.start = specified ? poseExpr(n, 's') : QStringLiteral("r.synced_pose()");
+            r.end = poseExpr(n, 'e');
+        }
+        return r;
+    }
+
+    void checkSpeed(const Node *n, const QString &v, const QString &a)
+    {
+        auto bad = [](const QString &s) {
+            bool ok = false;
+            const double x = s.toDouble(&ok);
+            return ok && !(x > 0.0);
+        };
+        if (bad(v) || bad(a))
+            issue(n, Issue::Error, QStringLiteral("速度、加速度必须大于 0"));
+    }
+
+    QStringList splitComma(const QString &line) const
+    {
+        QStringList out;
+        QString cur;
+        int depth = 0;
+        for (QChar c : line) {
+            if (c == QLatin1Char('(') || c == QLatin1Char('['))
+                ++depth;
+            else if (c == QLatin1Char(')') || c == QLatin1Char(']'))
+                --depth;
+            if (c == QLatin1Char(',') && depth == 0) {
+                out << cur.trimmed();
+                cur.clear();
+            } else {
+                cur += c;
+            }
+        }
+        out << cur.trimmed();
+        while (!out.isEmpty() && out.last().isEmpty())
+            out.removeLast();
+        return out;
+    }
+
+    QString tablePy(const Node *n, int width, int minRows, bool flat)
+    {
+        const QStringList raw = n->get(QStringLiteral("points")).split(QLatin1Char('\n'));
+        QStringList rows;
+        for (QString line : raw) {
+            const int hash = line.indexOf(QLatin1Char('#'));
+            if (hash >= 0)
+                line = line.left(hash);
+            line = line.trimmed();
+            if (line.isEmpty())
+                continue;
+            QStringList cells = splitComma(line);
+            if (cells.size() != width) {
+                issue(n, Issue::Error, QStringLiteral("点表每一行要有 %1 个数：%2").arg(width).arg(line));
+                continue;
+            }
+            for (QString &cell : cells) {
+                if (cell.contains(QLatin1Char('#')))
+                    issue(n, Issue::Error, QStringLiteral("表达式里不能有 # ：%1").arg(cell));
+                else if (!balanced(cell))
+                    issue(n, Issue::Error, QStringLiteral("括号不匹配：%1").arg(cell));
+            }
+            if (flat)
+                rows << cells.join(QStringLiteral(", "));
+            else
+                rows << QStringLiteral("[") + cells.join(QStringLiteral(", ")) + QStringLiteral("]");
+        }
+        if (rows.size() < minRows)
+            issue(n, Issue::Error, QStringLiteral("至少要 %1 个点").arg(minRows));
+        if (flat)
+            return QStringLiteral("[") + rows.join(QStringLiteral(", ")) + QStringLiteral("]");
+        return QStringLiteral("[") + rows.join(QStringLiteral(", ")) + QStringLiteral("]");
     }
 
     QString wait(const Node *n) const
@@ -768,32 +1048,118 @@ struct Gen {
             add(QStringLiteral("r.move_joints([%1])").arg(items.join(QStringLiteral(", "))));
             add(wait(n));
         } else if (k == QLatin1String("Line")) {
-            const bool rel = n->get(QStringLiteral("endMode")) == QLatin1String("1");
             const QString v = ex(n, "vmax"), a = ex(n, "amax");
-            if (n->get(QStringLiteral("startMode")) == QLatin1String("1")) {
-                const QString s = QStringLiteral("[%1, %2, %3, 0, 0, 0]").arg(ex(n, "sx"), ex(n, "sy"), ex(n, "sz"));
-                const QString e = rel ? QStringLiteral("[%1 + %2, %3 + %4, %5 + %6, 0, 0, 0]")
-                                            .arg(ex(n, "sx"), ex(n, "ex"), ex(n, "sy"), ex(n, "ey"), ex(n, "sz"), ex(n, "ez"))
-                                      : QStringLiteral("[%1, %2, %3, 0, 0, 0]").arg(ex(n, "ex"), ex(n, "ey"), ex(n, "ez"));
-                add(QStringLiteral("r.move_line(%1, %2, %3, %4)").arg(s, e, v, a));
-                issue(n, Issue::Info, QStringLiteral("起点是手动指定的；若与机器当前位置不一致，机器会先猛冲到起点"));
+            checkSpeed(n, v, a);
+            const bool specified = n->get(QStringLiteral("startMode")) == QLatin1String("1");
+            const bool relative = n->get(QStringLiteral("endMode")) == QLatin1String("1");
+            if (!specified) {
+                // line_to / line_by 先同步再读当前位姿。写成 r.move_line(r.cart_pose(), ...)
+                // 会在同步之前把起点读走，轴动过之后起点是过期姿态。
+                add(QStringLiteral("r.%1(%2, %3, %4)")
+                        .arg(relative ? QStringLiteral("line_by") : QStringLiteral("line_to"),
+                             poseExpr(n, 'e'), v, a));
             } else {
-                add(QStringLiteral("r.%1(%2, %3, %4)").arg(rel ? QStringLiteral("line_by") : QStringLiteral("line_to"),
-                                                           vec3(n, "ex", "ey", "ez"), v, a));
+                const PoseCall pc = poses(n);
+                for (const QString &line : pc.pre)
+                    add(line);
+                add(QStringLiteral("r.move_line(%1, %2, %3, %4)").arg(pc.start, pc.end, v, a));
             }
-            if (v.toDouble() < 0 || a.toDouble() < 0)
-                issue(n, Issue::Error, QStringLiteral("速度、加速度必须大于 0"));
             add(wait(n));
         } else if (k == QLatin1String("Jog")) {
             const QString a = axis(n);
             add(QStringLiteral("r.jog_axis(%1, %2)").arg(a, ex(n, "vel")));
             add(QStringLiteral("time.sleep(%1)").arg(ex(n, "seconds")));
             add(QStringLiteral("r.jog_axis(%1, 0)").arg(a));
+        } else if (k == QLatin1String("Hold")) {
+            add(QStringLiteral("r.hold()"));
+            add(wait(n));
+        } else if (k == QLatin1String("MoveT")) {
+            add(QStringLiteral("r.move_t(%1, %2)").arg(axis(n), ex(n, "pos")));
+            add(wait(n));
+        } else if (k == QLatin1String("ArcR") || k == QLatin1String("ArcVia") || k == QLatin1String("ArcCenter") ||
+                   k == QLatin1String("Helix") || k == QLatin1String("Poly")) {
+            const QString v = ex(n, "vmax");
+            const QString a = ex(n, "amax");
+            checkSpeed(n, v, a);
+            const bool helix = k == QLatin1String("Helix");
+            const bool specified = n->get(QStringLiteral("startMode")) == QLatin1String("1");
+            if (specified && helix)
+                issue(n, Issue::Info, QStringLiteral("起点是手动指定的；若与机器当前位置不一致，机器会先猛冲到起点"));
+            const PoseCall pc = helix ? PoseCall{} : poses(n);
+            const QString start = helix ? (specified ? poseExpr(n, 's') : QStringLiteral("r.synced_pose()")) : pc.start;
+            auto emitCall = [&](const QString &call) {
+                for (const QString &line : pc.pre)
+                    add(line);
+                add(call);
+            };
+            if (k == QLatin1String("ArcR")) {
+                bool ok = false;
+                const double radius = ex(n, "radius").toDouble(&ok);
+                if (ok && !(radius > 0.0))
+                    issue(n, Issue::Error, QStringLiteral("半径必须大于 0"));
+                const QString cw = n->get(QStringLiteral("cw")) == QLatin1String("1") ? QStringLiteral("False") : QStringLiteral("True");
+                emitCall(QStringLiteral("r.move_arc_r(%1, %2, %3, %4, %5, %6)")
+                             .arg(start, pc.end, ex(n, "radius"), cw, v, a));
+            } else if (k == QLatin1String("ArcVia")) {
+                emitCall(QStringLiteral("r.move_arc_via(%1, %2, %3, %4, %5)")
+                             .arg(start, poseExpr(n, 'w'), pc.end, v, a));
+            } else if (k == QLatin1String("ArcCenter")) {
+                const QString cw = n->get(QStringLiteral("cw")) == QLatin1String("1") ? QStringLiteral("False") : QStringLiteral("True");
+                emitCall(QStringLiteral("r.move_arc_center(%1, %2, %3, %4, %5, %6)")
+                             .arg(start, pc.end, vec3(n, "ox", "oy", "oz"), cw, v, a));
+            } else if (helix) {
+                bool ok = false;
+                const double radius = ex(n, "radius").toDouble(&ok);
+                if (ok && !(radius > 0.0))
+                    issue(n, Issue::Error, QStringLiteral("半径必须大于 0"));
+                add(QStringLiteral("r.move_helix(%1, %2, %3, %4, %5, %6, %7, %8)")
+                        .arg(start, vec3(n, "ox", "oy", "oz"), vec3(n, "ux", "uy", "uz"),
+                             ex(n, "radius"), ex(n, "lead"), ex(n, "turns"), v, a));
+            } else {
+                const QString ord = n->get(QStringLiteral("order")) == QLatin1String("0") ? QStringLiteral("3") : QStringLiteral("5");
+                emitCall(QStringLiteral("r.move_poly(%1, %2, %3, %4, %5)").arg(start, pc.end, ord, v, a));
+            }
+            add(wait(n));
+        } else if (k == QLatin1String("CartSpline")) {
+            const QString v = ex(n, "vmax");
+            const QString a = ex(n, "amax");
+            checkSpeed(n, v, a);
+            add(QStringLiteral("r.move_spline(%1, %2, %3)").arg(tablePy(n, 6, 2, false), v, a));
+            add(wait(n));
+        } else if (k == QLatin1String("SplineAxis")) {
+            add(QStringLiteral("r.move_spline_axis(%1, %2)").arg(axis(n), tablePy(n, 1, 2, true)));
+            add(wait(n));
+        } else if (k == QLatin1String("Pvt")) {
+            add(QStringLiteral("r.move_pvt(%1, %2)").arg(axis(n), tablePy(n, 3, 2, false)));
+            add(wait(n));
+        } else if (k == QLatin1String("Gear")) {
+            const QString slave = axisKey(n, "slave");
+            const QString master = axisKey(n, "master");
+            if (slave == master)
+                issue(n, Issue::Warning, QStringLiteral("从轴和主轴是同一根轴"));
+            add(QStringLiteral("r.gear(%1, %2, %3)").arg(slave, master, ex(n, "ratio")));
+        } else if (k == QLatin1String("Cam")) {
+            const QString slave = axisKey(n, "slave");
+            const QString master = axisKey(n, "master");
+            if (slave == master)
+                issue(n, Issue::Warning, QStringLiteral("从轴和主轴是同一根轴"));
+            add(QStringLiteral("r.cam(%1, %2, %3)").arg(slave, master, tablePy(n, 3, 0, false)));
+        } else if (k == QLatin1String("Gantry")) {
+            const QString a = axis(n);
+            const QString b = axisKey(n, "axisb");
+            if (a == b)
+                issue(n, Issue::Warning, QStringLiteral("轴 A 和轴 B 是同一根轴"));
+            const QString corr = n->get(QStringLiteral("on")) == QLatin1String("1") ? QStringLiteral("-1") : ex(n, "corr");
+            add(QStringLiteral("r.gantry(%1, %2, %3)").arg(a, b, corr));
+        } else if (k == QLatin1String("CycleStats")) {
+            add(QStringLiteral("print(\"@@OUT:\" + str(r.cycle_stats()), flush=True)"));
+        } else if (k == QLatin1String("CycleStatsReset")) {
+            add(QStringLiteral("r.cycle_stats_reset()"));
         } else if (k == QLatin1String("PathLine")) {
             if (!inPath)
                 issue(n, Issue::Error, QStringLiteral("「轨迹直线」必须放在「连续轨迹」里面"));
             add(QStringLiteral("r.path_line(%1, %2, %3%4)")
-                    .arg(vec3(n, "ex", "ey", "ez"), ex(n, "vmax"), ex(n, "amax"),
+                    .arg(poseExpr(n, 'e'), ex(n, "vmax"), ex(n, "amax"),
                          n->get(QStringLiteral("endMode")) == QLatin1String("1") ? QStringLiteral(", relative=True") : QString()));
         } else if (k == QLatin1String("DebugLimits")) add(QStringLiteral("r.debug_limits()"));
         else if (k == QLatin1String("Limits")) {

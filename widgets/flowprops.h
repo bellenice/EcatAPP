@@ -56,7 +56,7 @@ private:
     QString axisLabel(int i) const;
     void setValue(const QString &key, const QString &value, bool commit);
     bool exprLooksBad(const QString &s) const;
-    bool readSnapshot(QVector<double> *joints, double cart[3], QVector<QString> *units) const;
+    bool readSnapshot(QVector<double> *joints, double cart[3], QVector<QString> *units, double abc[3] = nullptr) const;
 
     flow::Program *m_prog;
     etcapp::RobotSession *m_session = nullptr;
